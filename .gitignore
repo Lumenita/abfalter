@@ -3,3 +3,9 @@
 
 # Foundry
 *.lock
+
+# Compendium diagnostic logs and temporary files
+/packs/**/LOG
+/packs/**/LOG.old
+/packs/**/LOCK
+/packs/**/*.dbtmp
