@@ -1,0 +1,20 @@
+<div class="rcResult rcHover">
+    <div class="rcIdentity">
+        <strong class="rcTitle">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=label hidden=view.hideLabel placeholder=(localize "abfalter.rollCard.unknown")}}</strong>
+        {{#if source}}
+        <div class="rcSub {{#if view.hideAction}}gm-only abfPrivate{{/if}}">{{source}}{{#if ammo}} · {{ammo}}{{/if}}</div>
+        {{/if}}
+    </div>
+    <div class="rcTotal {{#if view.hideTotal}}rcSecret{{/if}} {{#if view.hideOutcome}}rcPrivateColor{{/if}} {{color}}">
+        {{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=total hidden=view.hideTotal}}
+        {{#if unit}}<small>{{localize unit}}</small>{{/if}}
+    </div>
+    {{#if formula}}
+    <div class="rcTip {{#if view.hideFormula}}gm-only{{/if}}">
+        {{> "systems/abfalter/templates/dialogues/partials/rollFormula.hbs" formula=formula hidden=view.hideFormula}}
+        {{#each series.steps as |step|}}
+            {{> "systems/abfalter/templates/dialogues/partials/rollFormula.hbs" formula=step.formula hidden=../view.hideFormula hideOutcome=../view.hideOutcome}}
+        {{/each}}
+    </div>
+    {{/if}}
+</div>

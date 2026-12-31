@@ -1,8 +1,17 @@
 <div class="abfalterChatHeader">
-    <img class="abfalterChatPortrait" src="{{basicInfo.portrait}}">
+    {{#if view.hidePicture}}
+    <span class="gm-only abfHiddenPortrait">⟨<img class="abfalterChatPortrait" src="{{basicInfo.portrait}}" alt=""/>⟩</span>
+    {{else}}
+    <img class="abfalterChatPortrait" src="{{basicInfo.portrait}}" alt=""/>
+    {{/if}}
 
     <div class="abfalterChatHeaderNames">
+        {{#if view.hideName}}
+        <span class="abfalterChatActor gm-only">⟨{{basicInfo.name}}⟩</span>
+        <span class="abfalterChatActor player-only">{{localize "abfalter.unknown"}}</span>
+        {{else}}
         <span class="abfalterChatActor">{{basicInfo.name}}</span>
+        {{/if}}
         <span class="abfalterCharUser">{{basicInfo.userName}}</span>
     </div>
     

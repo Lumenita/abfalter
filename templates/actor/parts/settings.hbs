@@ -132,7 +132,7 @@
                         <span> {{localize "abfalter.kiAutoAccuType"}} </span>
                         <div class="csSelect">
                             <select name="system.settings.alwaysFullKiAccu">
-                                {{selectOptions kiAccuTypeList selected=system.settings.alwaysFullKiAccu localize=true}}
+                                {{selectOptions accumulationTypeList selected=system.settings.alwaysFullKiAccu localize=true}}
                             </select>
                         </div>
                     </label>
@@ -392,26 +392,6 @@
                                 {{/if}}
                             </button>
                         </label>
-                        <label>
-                            <span> {{localize "abfalter.settingsTab.activateShield"}} </span>
-                            <button type="button" data-action="toggleValue"
-                                class="toggleBoolean {{#if system.toggles.shield}}kiBought{{/if}}"
-                                data-label="system.toggles.shield" data-ability="{{system.toggles.shield}}">
-                                {{#if system.toggles.shield}}
-                                <span> {{localize "abfalter.settingsTab.notHidden"}} </span>
-                                {{else}}
-                                <span> {{localize "abfalter.settingsTab.hidden"}} </span>
-                                {{/if}}
-                            </button>
-                        </label>
-                        {{#if system.toggles.shield}}
-                        <label class="shieldValuesLabel"> 
-                            <span> {{localize "abfalter.settingsTab.shieldValues"}} </span> 
-                            <input type="number"name="system.shield.value" value="{{system.shield.value}}" /> 
-                            <span> / </span>
-                            <input type="number"name="system.shield.max" value="{{system.shield.max}}" /> 
-                        </label>
-                        {{/if}}
                     </div>
                 </fieldset>
             </div>
@@ -819,6 +799,12 @@
                 </div>
 
                 <div class="extendedSettings abfDivFormat">
+                    <label class="setSingleInput">
+                        <span>{{localize "abfalter.immunity.manager"}}</span>
+                        <button type="button" data-action="configButton" data-ability="immunityManager">
+                            <span><i class="fa-solid fa-shield-halved"></i> {{localize "abfalter.immunity.manage"}} ({{activeImmunities}} / {{system.immunities.length}})</span>
+                        </button>
+                    </label>
                     <label class="setDoubleInput">
                         <span> {{localize "abfalter.dmgBarrier"}} </span>
                         <input type="number" name="system.otherStats.damageBarrier" value="{{system.otherStats.damageBarrier}}" />
@@ -840,6 +826,100 @@
                 </div>
             </fieldset>
 
+
+            <fieldset class="extendedSettingsContainer {{#if system.toggles.magicTab}}hidden{{/if}}">
+                <legend>{{localize "abfalter.magicExtendedSettings"}}</legend>
+                <div class="extendedSettings abfDivFormat">
+                    <label class="setSingleInput">
+                        <span>{{localize "abfalter.zeonAutoAccuType"}}</span>
+                        <div class="csSelect">
+                            <select name="system.settings.alwaysFullZeonAccu">
+                                {{selectOptions accumulationTypeList selected=system.settings.alwaysFullZeonAccu localize=true}}
+                            </select>
+                        </div>
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellDmgInc" value="{{system.magicSettings.spellDmgInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellDmgIncFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgMultiple"}}</span>
+                        <input type="number" step="0.01" name="system.magicSettings.spellDmgMultiple" value="{{system.magicSettings.spellDmgMultiple}}" />
+                        <span>|</span>
+                        <input type="number" step="0.01" value="{{system.magicSettings.spellDmgMultipleFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgIncBasic"}}</span>
+                        <input type="number" name="system.magicSettings.spellDmgIncBasic" value="{{system.magicSettings.spellDmgIncBasic}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellDmgIncBasicFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgIncIntermediate"}}</span>
+                        <input type="number" name="system.magicSettings.spellDmgIncIntermediate" value="{{system.magicSettings.spellDmgIncIntermediate}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellDmgIncIntermediateFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgIncAdvanced"}}</span>
+                        <input type="number" name="system.magicSettings.spellDmgIncAdvanced" value="{{system.magicSettings.spellDmgIncAdvanced}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellDmgIncAdvancedFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellDmgIncArcane"}}</span>
+                        <input type="number" name="system.magicSettings.spellDmgIncArcane" value="{{system.magicSettings.spellDmgIncArcane}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellDmgIncArcaneFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellPenInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellPenInc" value="{{system.magicSettings.spellPenInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellPenIncFinal}}" readonly />
+                    </label>
+                </div>
+                <div class="extendedSettings abfDivFormat">
+                    <label class="setDoubleInput hidden">
+                        <span>{{localize "abfalter.spellProjInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellProjInc" value="{{system.magicSettings.spellProjInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellProjIncFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellResCheckInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellResCheckInc" value="{{system.magicSettings.spellResCheckInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellResCheckIncFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellShieldInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellShieldInc" value="{{system.magicSettings.spellShieldInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellShieldIncFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellShieldMult"}}</span>
+                        <input type="number" step="0.01" name="system.magicSettings.spellShieldMult" value="{{system.magicSettings.spellShieldMult}}" />
+                        <span>|</span>
+                        <input type="number" step="0.01" value="{{system.magicSettings.spellShieldMultFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellHealInc"}}</span>
+                        <input type="number" name="system.magicSettings.spellHealInc" value="{{system.magicSettings.spellHealInc}}" />
+                        <span>|</span>
+                        <input type="number" value="{{system.magicSettings.spellHealIncFinal}}" readonly />
+                    </label>
+                    <label class="setDoubleInput">
+                        <span>{{localize "abfalter.spellHealMult"}}</span>
+                        <input type="number" step="0.01" name="system.magicSettings.spellHealMult" value="{{system.magicSettings.spellHealMult}}" />
+                        <span>|</span>
+                        <input type="number" step="0.01" value="{{system.magicSettings.spellHealMultFinal}}" readonly />
+                    </label>
+                </div>
+            </fieldset>
 
             <fieldset class="extendedSettingsContainer {{#if system.toggles.psychicTab}}hidden{{/if}}">
                 <legend> {{localize "abfalter.psychicSettings"}} </legend>

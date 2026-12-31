@@ -19,11 +19,13 @@
                 <span>{{localize "abfalter.activeActionMod"}} </span>
                 <select id="modifierSelect" name="modifierSelect"></select>
             </label>
+        {{#unless isMagic}}
 
             <label>
                 <span>{{localize "abfalter.pp"}}</span>
                 <select id="ppDropdown"></select>
             </label>
+        {{/unless}}
             
             <label> 
                 <span> {{localize "abfalter.dialogs.modifier"}} </span>

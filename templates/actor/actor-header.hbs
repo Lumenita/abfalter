@@ -84,12 +84,12 @@
                     {{/if}}
                 </div>
             </div>
-            {{#if system.toggles.shield}}
+            {{#if favoriteShield}}
             <div>
-                <span> {{localize "abfalter.shield"}} </span>
+                <span class="favoriteShieldName" title="{{favoriteShield.name}}">{{favoriteShield.name}}</span>
                 <div class="barContainer">
-                    <div class="shieldBar" style="--shield: {{system.otherStats.shieldRatio}}"></div>
-                    <span class="shield-text">{{system.shield.value}} / {{system.shield.max}}</span>
+                    <div class="shieldBar" style="--shield: {{favoriteShieldRatio}}"></div>
+                    <span class="shield-text">{{favoriteShield.system.lp.value}} / {{favoriteShield.system.lp.max}}</span>
                 </div>
             </div>
             {{/if}}

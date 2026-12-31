@@ -1,0 +1,42 @@
+<form>
+    <div class="abfDivFormat spellPrompt castSpellPrompt">
+        <label>
+            <span>{{localize "abfalter.spellCastMode"}}</span>
+            <select id="spellCastMode">
+                {{#each modes}}<option value="{{value}}">{{label}}</option>{{/each}}
+            </select>
+        </label>
+        <label>
+            <span>{{localize "abfalter.category"}}</span>
+            <select id="spellCastCategory">
+                {{#each categories}}<option value="{{value}}">{{label}}</option>{{/each}}
+            </select>
+        </label>
+        <label>
+            <span>{{localize "abfalter.itemNames.spell"}}</span>
+            <select id="spellCastSelection"></select>
+        </label>
+        <label>
+            <span>{{localize "abfalter.difficulty"}}</span>
+            <select id="spellCastGrade"></select>
+        </label>
+        <div class="spellSummary" id="spellCastMechanics"></div>
+        <details>
+            <summary>{{localize "abfalter.description"}}</summary>
+            <div id="spellCastDescription"></div>
+        </details>
+        <div class="spellToggleRow" id="spellCastMaintainRow" hidden>
+            <span id="spellCastMaintainLabel">{{localize "abfalter.spellCastMaintain"}} <strong id="spellCastMaintenance"></strong></span>
+            <button type="button" class="spellToggle" id="spellCastMaintain" aria-labelledby="spellCastMaintainLabel"></button>
+        </div>
+        <div class="spellToggleRow" id="spellCastCreateShieldRow" hidden>
+            <span id="spellCastCreateShieldLabel">{{localize "abfalter.supernaturalShield.createOnCast"}}</span>
+            <button type="button" class="spellToggle" id="spellCastCreateShield" aria-labelledby="spellCastCreateShieldLabel"></button>
+        </div>
+        <div id="spellCastResourcePreview" aria-live="polite">
+            <div><span>{{localize "abfalter.maccua"}}</span><strong id="spellCastAccumulated"></strong></div>
+            <div><span>{{localize "abfalter.zeon"}} <small id="spellCastRefund"></small></span><strong id="spellCastZeon"></strong></div>
+            <div id="spellCastWarning" role="alert"></div>
+        </div>
+    </div>
+</form>

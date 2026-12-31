@@ -1,0 +1,36 @@
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.rollCard.spell" icon="fa-wand-magic-sparkles" tone="rcMagic"}}
+    {{#> "systems/abfalter/templates/dialogues/partials/rollPower.hbs" power=spellCast view=basicInfo.view}}
+        <div class="{{#if basicInfo.view.hideResult}}gm-only abfPrivate{{/if}}">
+            {{#if spellCast.summary}}<div>{{spellCast.gradeDescription}}</div>{{/if}}
+            {{#if spellCast.metaMagicCost}}<div>Meta-Magic +{{spellCast.metaMagicCost}} · {{localize "abfalter.zeon"}} {{spellCast.totalZeonCost}}</div>{{/if}}
+        </div>
+        {{{spellCast.description}}}
+    {{/"systems/abfalter/templates/dialogues/partials/rollPower.hbs"}}
+    <div class="{{#if basicInfo.view.hideResult}}gm-only abfPrivate{{/if}}">
+        <div class="rcSub"><b>{{spellCast.gradeLabel}}</b>{{#if spellCast.castMode}} · {{spellCast.castModeLabel}}{{/if}}</div>
+        <div class="rcStats">
+            {{#if spellCast.intReq}}<div><small>{{localize "abfalter.int"}}</small><b>{{spellCast.intReq}}</b></div>{{/if}}
+            {{#if spellCast.castMode}}
+            <div><small>{{localize "abfalter.zeon"}}</small><b>{{spellCast.zeonSpent}}</b></div>
+            {{else}}
+            <div><small>{{localize "abfalter.zeon"}}</small><b>{{spellCast.zeonCost}}</b></div>
+            {{/if}}
+            {{#if spellCast.maint}}<div><small>{{localize "abfalter.maint"}}</small><b>{{spellCast.maint}}</b> {{spellCast.maintType}}</div>{{/if}}
+        </div>
+        {{#if spellCast.summary}}<div class="rcInfo">{{spellCast.summary}}</div>{{else}}<div class="rcInfo">{{spellCast.gradeDescription}}</div>{{/if}}
+        {{#if spellCast.castMode}}
+        {{#if spellCast.accumulationSpent}}<div class="rcSub">{{localize "abfalter.spellCastAccumulationSpent"}}: {{spellCast.accumulationSpent}}</div>{{/if}}
+        {{#if spellCast.zeonRefund}}<div class="rcSub">Unlimited Zeon refund: {{spellCast.zeonRefund}}</div>{{/if}}
+        {{/if}}
+        {{#if spellCast.maintenanceCreated}}<div class="rcGood">{{localize "abfalter.spellCastMaintenanceCreated"}}</div>{{/if}}
+        {{#if spellCast.shieldCreated}}<div class="rcShield">{{localize "abfalter.supernaturalShield.created"}}</div>{{/if}}
+    </div>
+    {{#if spellCast.requiresTargets}}
+        {{#if spellCast.resolved}}
+        <div class="rcGood">{{localize "abfalter.spellCastResolved"}}</div>
+        {{else}}
+        <button type="button" class="spellSelectTargets">{{localize "abfalter.selectTargets"}}</button>
+        {{/if}}
+    {{/if}}
+</article>

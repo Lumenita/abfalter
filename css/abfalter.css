@@ -227,9 +227,6 @@ prose-mirror.editor.prosemirror.inactive > button.icon.toggle {
 }
 /* #endregion */
 
-
-
-
 /* #region @Color Theme */
 :root {
     --abfalter-font-roboto-condensed: "Roboto Condensed", sans-serif;
@@ -1063,6 +1060,12 @@ h6 {
     transition: width 0.4s ease, background-color 0.4s ease;
     opacity: 0.8;
     mix-blend-mode: lighten;
+}
+.barsBars .favoriteShieldName {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .shieldBar {
     position: absolute;
@@ -2531,8 +2534,27 @@ h6 {
 .mprojContainer {
     width: 29%;
 }
-.maccu, .mregen {
+.maccuContainer, .mregen {
     width: 24%;
+}
+.maccuContainer {
+    min-width: 0;
+}
+.maccuContainer > fieldset {
+    min-width: 0;
+}
+.zeonManage > div {
+    display: flex;
+    gap: 4px;
+    padding: 2px 5px 5px;
+}
+.zeonManage button {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 25px;
+    height: auto;
+    font-size: var(--font-size-13);
+    border-radius: 5px;
 }
 .maccu2 > div,
 .mregen2 > div {
@@ -2595,7 +2617,7 @@ h6 {
 .mProjButton {
     display: flex;
 }
-.mproj > div > button {
+.mproj .mProjButton > button {
     width: 50%;
     height: 25px;
     border: 0px;
@@ -2604,17 +2626,32 @@ h6 {
     align-items: center;
     border-bottom-right-radius: 8px;
 }
-.mproj > div > button:first-of-type {
+.mproj .mProjButton > button:first-of-type {
     border-right: 1px solid var(--boxColor);
     border-bottom-left-radius: 8px;
     border-bottom-right-radius: 0px;
 }
-.mproj > div > button > span:first-of-type {
+.mproj .mProjButton > button > span:first-of-type {
     padding-left: 20%;
 }
-.mproj > div > button > span:last-of-type {
+.mproj .mProjButton > button > span:last-of-type {
     padding-right: 20%;
 }
+.mproj .castSpellsRow {
+    border-top: 1px solid var(--boxColor);
+}
+.mproj .castSpellsRow > button {
+    width: 100%;
+    height: 25px;
+    border: 0px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.mproj .castSpellsRow > button > span {
+    width: 100%;
+}
+
 .mproj > div > div {
     display: flex;
     justify-content: space-evenly;
@@ -2672,6 +2709,7 @@ h6 {
     font-weight: bold;
 }
 .maccu > div:last-of-type,
+.maccu > div:has(> button[data-action="magicAccuHalf"]),
 .mregen > div:last-of-type {
     display: flex;
     justify-content: end;
@@ -2688,6 +2726,13 @@ h6 {
     border-right: 1px solid var(--boxColor);
     border-bottom-left-radius: 8px;
     border-bottom-right-radius: 0px;
+}
+
+.maccu > .castSpellsRow > button:first-of-type {
+    width: 100%;
+    border-right: 0;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
 }
 
 /* #endregion */
@@ -3435,31 +3480,6 @@ h6 {
     }
     /* #endregion */
 
-    /* #region @CastMatrix @Chat @V2 */
-    .baseAbfalterV2 .matrixEffectChoices > div {
-        justify-content: center;
-    }
-    .matrixEffectChoices > div > button {
-        width: 75%;
-    }
-    .matrixFailure{
-        margin: 0 7%;
-    }
-    .matrixSuccess{
-        margin: 0 3%;
-    }
-    .matrixSuccess .mastrixSuccessDesc {
-        border-top: 1px dashed black;
-        border-bottom: 1px dashed black;
-        margin: 3px 0;
-        padding: 3px 0;
-    }
-    .matrixSuccess .matrixButton {
-        justify-self: center;
-        width: 75%;
-    }
-    /* #endregion */
-
     /* #region @Projection @V2 */
     .pproj .abfDivFormat > label,
     .pproj .abfDivFormat > div > label {
@@ -3528,21 +3548,6 @@ h6 {
     .matrixProjPrompt > div {
         display: flex;
     }
-    .matrixProjPrompt > div > label {
-        width: 55%;
-    }
-    .matrixProjPrompt > div > div {
-        display: flex;
-        width: 45%;
-    }
-    .matrixProjPrompt > div > div > input,
-    .matrixProjPrompt > div > div > span {
-        width: 48%;
-        text-align: center;
-    }
-    .matrixProjPrompt > div > div > span:first-of-type{
-        width: 4%;
-    }
     .baseAbfalterV2 .abfDivFormat .matrixAimDiv > span {
         width: 33%
     }
@@ -3601,6 +3606,7 @@ h6 {
     .psychicProjectionDialog > label > select {
         width: 60%;
     }
+    .psychicProjectionDialog .projInfoLineSep:empty { display: none; }
     .psychicProjectionDialog .projInfoLineSep {
         border-top: 1px solid var(--boxColor);
         border-bottom: 1px solid var(--boxColor);
@@ -4552,6 +4558,15 @@ h6 {
     .unarmed > div > input:nth-of-type(2) {
         width: 15%;
     }
+    .unarmed > .unarmedAtPen {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-block: 4px;
+    }
+    .unarmed > .unarmedAtPen > input {
+        width: 15%;
+    }
     .unarmed > h5 > label > a {
         opacity: 0;
     }
@@ -5021,7 +5036,36 @@ h6 {
 /* #endregion */
 
 /* #region @Items-Armory @v2 */
+.armory .supernaturalShields :is(.armoryItemHeader, .armoryItemContainer) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 16.5%) max(10%, 92px);
+    align-items: center;
+}
+.armory .supernaturalShields .armoryItemHeader .armoryNameHeader,
+.armory .supernaturalShields :is(.armoryItemMain, .armoryItemControls) {
+    width: auto;
+}
+.supernaturalShields .armoryItemNames {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.supernaturalShields .inline-edit {
+    width: 75%;
+    justify-self: center;
+}
+.supernaturalShields .armoryItemControls {
+    justify-content: space-evenly;
+    padding: 0;
+}
+.supernaturalShields .armoryItemControls > a[aria-pressed="true"] {
+    color: #cf9e06;
+}
+.supernaturalShields a[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
+}
 .weapon > div:nth-of-type(n+3),
+.supernaturalShields > div:nth-of-type(n+3),
 .armor > div:nth-of-type(n+3),
 .ammo > div:nth-of-type(n+3),
 .inventory > div:nth-of-type(n+3) {
@@ -5276,9 +5320,6 @@ h6 {
 
 
 /* #endregion */
-
-
-
 
 /* #region @Item-Armor */
 .armorContent {
@@ -5691,7 +5732,8 @@ h6 {
     padding: 4px 7px;
     background: var(--wp-header);
 }
-#attack-list .weapon-profile-drag-handle {
+#attack-list .weapon-profile-drag-handle,
+.immunityEditor .immunityDragHandle {
     display: grid;
     place-items: center;
     min-width: 22px;
@@ -5700,7 +5742,8 @@ h6 {
     color: var(--color-text-alt);
     user-select: none;
 }
-#attack-list .weapon-profile-drag-handle:active { cursor: grabbing; }
+#attack-list .weapon-profile-drag-handle:active,
+.immunityEditor .immunityDragHandle:active { cursor: grabbing; }
 #attack-list .wepProfileName > input,
 #attack-list .wepProfileNameText {
     min-width: 0;
@@ -5988,9 +6031,6 @@ h6 {
 }
 /* #endregion */
 
-
-
-
 /*
     ***************
     ---------------
@@ -6207,16 +6247,6 @@ h6 {
     border-radius: 0px;
     font-size: 0px;
 }
-.charOptions .shieldValuesLabel > input {
-    width: 19%;
-}
-.charOptions .shieldValuesLabel > span:nth-of-type(2) {
-    width: 2%;
-}
-.charOptions .shieldValuesLabel > span:nth-of-type(3) {
-    width: 19%;
-    text-align: center;
-}
 /* #endregion */
 
 /* #region @Extended-Settings @v2 */
@@ -6264,6 +6294,104 @@ h6 {
 }
 
 /* #endregion */
+
+.immunityEditor .immunityFields input[data-field="name"] {
+    text-align: left;
+    padding-inline: 6px;
+}
+.immunityEditor .dropAbove {
+    box-shadow: inset 0 2px var(--kiBought);
+}
+.immunityEditor .dropBelow {
+    box-shadow: inset 0 -2px var(--kiBought);
+}
+.immunityEditor .immunityList {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.immunityEditor .armory-item + .armory-item {
+    border-top: 1px solid var(--boxColor);
+}
+.immunityEditor .armoryItemContainer {
+    align-items: center;
+    padding: 0 6px;
+    gap: 6px;
+}
+.immunityEditor .armoryItemMain {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
+.immunityEditor .armoryItemNames {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.immunityEditor .armoryItemNames span:not(:first-child) {
+    font-size: var(--font-size-12);
+    color: var(--armoryTagText);
+}
+.immunityEditor .armoryItemControls {
+    width: auto;
+    gap: 4px;
+    align-items: center;
+    padding: 0;
+}
+.immunityEditor .abfDivFormat button {
+    width: 26px;
+    height: 26px;
+    border-radius: 3px;
+}
+.immunityEditor .abfDivFormat button[data-action="toggleImmunity"] {
+    width: auto;
+    min-width: 84px;
+    padding: 0 6px;
+    font-size: var(--font-size-13);
+}
+.immunityEditor [data-action="toggleImmunity"]:disabled {
+    opacity: 0.85;
+}
+.immunityEditor .immunityFields {
+    display: grid;
+    gap: 5px;
+    margin: 6px 8px 0;
+    padding: 5px 0;
+    border-top: 1px dashed var(--boxColor);
+}
+.immunityEditor .immunityFields > div,
+.immunityEditor footer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+.immunityEditor footer {
+    margin: 10px 1% 0;
+}
+.immunityEditor label,
+.immunityEditor footer > button {
+    flex: 1;
+    min-width: 0;
+}
+.immunityEditor label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+}
+.immunityEditor .immunityProtection label:first-child,
+.immunityEditor .immunitySource label:nth-child(2) {
+    flex: 1.5;
+}
+.immunityEditor .immunityFields :is(select, input) {
+    height: 26px;
+    min-width: 0;
+    width: 100%;
+}
+.immunityEditor :is([data-field="threshold"], [data-field="value"]) {
+    flex: 0 0 72px;
+    text-align: center;
+}
+.immunityEditor .immunityList p {
+    text-align: center;
+}
 
 /* #region @dp-calculator @V2 */
 .dpCostCalc {
@@ -6329,9 +6457,6 @@ h6 {
     text-align: start;
 }
 /* #endregion */
-
-
-
 
 /* #region @Innate-Bonuses MAYBE TODO*/
 .class-item {
@@ -6538,8 +6663,6 @@ h6 {
 }
 /* #endregion */
 
-
-
 /*
     *************
     -------------
@@ -6548,23 +6671,88 @@ h6 {
     *************
 */
 /* #region @Combat-Settings */
-.combatHeaderInfo {
-    padding: 0 0 5px 0;
+.application.abfalterSettingsWindow {
+    max-height: min(900px, 100vh);
 }
-.combatHeaderInfo > label {
-    font-style: italic;
-    font-size: 0.8rem;
+.abfalterSettingsWindow .window-content {
+    min-height: 0;
 }
-.combatHeader > label {
-    font-size: 1.2rem;
-    border-bottom: 1px solid var(--boxColor);
+.abfSettingsList {
+    min-height: 0;
+    overflow-y: auto;
+    color: var(--textColor);
 }
-.combatRule > span {
-    color: var(--armorPen);
+.abfSettingsList p {
+    margin: 0 4px 10px;
+    font-size: var(--font-size-13);
+}
+.abfSettingsList details {
+    background: var(--armoryItemBackground);
+    border-radius: 4px;
+}
+.abfSettingsList details + details {
+    margin-top: 6px;
+}
+.abfSettingsList summary {
+    background: linear-gradient(to right, var(--color-navbar), var(--armoryItemHeader));
+    padding: 6px 10px;
+    font-family: var(--abfalter-font-roboto-slab);
+    font-weight: bold;
+    cursor: pointer;
+}
+.abfSettingsList label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px;
+    gap: 14px;
+    cursor: pointer;
+}
+.abfSettingsList label:hover {
+    background: var(--buttonHover);
+}
+.abfSettingsList label small {
+    display: block;
+    color: var(--armoryTagText);
+    margin: 3px 0;
+    line-height: 1.35;
+}
+.abfSettingsList input[type="checkbox"] {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid var(--inputBorder);
+    background: var(--buttonBg);
+    cursor: pointer;
+}
+.abfSettingsList input[type="checkbox"]:checked {
+    background: var(--kiBought);
+}
+.abfSettingsList input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--textColor);
+    outline-offset: 2px;
+}
+.abfSettingsList input[type="checkbox"]::before,
+.abfSettingsList input[type="checkbox"]::after {
+    content: none;
+}
+.abfSettingsList input[type="checkbox"]:checked::before {
+    content: "";
+    position: static;
+    width: 6px;
+    height: 11px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    border-radius: 0;
+    outline: none;
+    transform: translateY(-1px) rotate(45deg);
 }
 /* #endregion */
-
-
 
 /*
     **************
@@ -7098,6 +7286,30 @@ h6 {
     -----------
     ***********
 */
+/* Shared physical, magic and psychic attack modifiers */
+.baseAbfalterV2 .attackAdjustments[hidden] { display: none; }
+.baseAbfalterV2 .attackAdjustments:not([hidden]) {
+    display: grid;
+    gap: 4px;
+    margin-block: 4px;
+    font-variant-numeric: tabular-nums;
+}
+.baseAbfalterV2 .abfDivFormat .attackAdjustments > label {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 23% 19%;
+    gap: 6px;
+}
+.baseAbfalterV2 .abfDivFormat .attackAdjustments input[type="number"] {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+}
+.baseAbfalterV2 .attackAdjustments output {
+    text-align: center;
+    font-weight: 600;
+    border-left: 1px solid var(--boxColor);
+}
 /* #region Weapon Attack Prompt & Chat Card */
 .baseAbfalterV2 .abfDivFormat .target-preview-row {
     display: flex;
@@ -7111,8 +7323,6 @@ h6 {
 }
 
 /* #endregion */
-
-
 
 /* #region @Prompt-Default-Buttons */
 .baseAbfalterV2 .window-content .standard-form {
@@ -7171,101 +7381,6 @@ h6 {
     opacity: 0.7;
     font-size: 0.75rem;
     margin-bottom: auto;
-}
-/* #endregion */
-
-/* #region @Custom-Chat-Title */
-.chatCustomTitleContainer {
-  position: relative;
-}
-.chatCustomTitle {
-  visibility: hidden;
-  opacity: 0;
-  background-color: #333;
-  color: #fff; 
-  text-align: center;
-  border-radius: 4px;
-  padding: 5px;
-  position: absolute;
-  top: -100%;
-  z-index: 10;
-  left: 50%;
-  width: 200px;
-  transform: translateX(-50%);
-  transition: opacity 0.2s ease-in-out;
-  font-size: 14px;
-  pointer-events: none;
-}
-.chatCustomTitleContainer:hover .chatCustomTitle {
-  visibility: visible;
-  overflow: visible;
-  opacity: 1;
-}
-.chatCustomRoll {
-    font-size: 1rem;
-    display: flex;
-    justify-content: space-between;
-}
-.chatCustomRoll > span:nth-of-type(1) {
-    max-width: 75%;
-}
-.chatCustomRoll > span:nth-of-type(2) {
-    align-self: center;
-}
-/* #endregion */
-
-/* #region @Roll-Default */
-.defaultRollMsg > div:first-of-type > span {
-    display: flex;
-    justify-content: center;
-    text-decoration: underline;
-    font-style: italic;
-    font-size: 0.9rem;
-}
-.defaultRollMsg > div:nth-of-type(2) {
-    margin: 0 7%;
-}
-
-.defaultRollMsg .resolveAcceptText, 
-.defaultRollMsg .resolveAcceptButton {
-    display: flex;
-    justify-content: space-between;
-}
-.defaultDefRoll {
-    border-bottom: 1px solid gray;
-}
-.defaultDefFumble {
-    display: flex;
-    justify-content: space-between;
-    font-size: 1rem;
-    border-top: 1px dashed gray;
-}
-/* #endregion */
-
-/* #region @Roll-Characteristic */
-.characteristicRoll > div {
-    display: flex;
-    justify-content: space-between;
-    border-bottom: 1px solid gray;
-    margin: 0 7%;
-    font-size: 1rem;
-}
-.charExplodeRoll {
-    padding: 0 10%;
-    display: flex;
-    justify-content: center;
-    font-size: 1.25rem;
-}
-/* #endregion */
-
-/* #region @Roll-Resistance */
-.resistanceRoll > div {
-    margin: 0 7%;
-}
-.rollExplodeText {
-    display: flex;
-    justify-content: center;
-    font-size: 1.2rem;
 }
 /* #endregion */
 
@@ -7340,46 +7455,12 @@ h6 {
     display: grid;
     width: 55%;
 }
+.wepAtkDiceRoll > label > :is(#newAtkInfo, #newRangeInfo) { width: 100%; }
 .wepAtkDiceRoll > label > input {
     width: 45%;
 }
 .wepAtkDiceRoll > label > select {
     width: 45%;
-}
-.weaponChatRollMsg > div:first-of-type {
-    display: grid;
-    font-size: 23px;
-    justify-items: center;
-}
-.weaponChatRollMsg > div:first-of-type > span:nth-of-type(2),
-.weaponChatRollMsg > div:first-of-type > span:nth-of-type(3) {
-    text-decoration: underline;
-    font-style: italic;
-    font-size: 15px;
-}
-.chatAtkRoll {
-    font-size: 17px;
-    display: flex;
-    justify-content: space-between;
-}
-.chatAtkRoll > span:nth-of-type(1) {
-    padding-left: 7%;
-    max-width: 75%;
-}
-.chatAtkRoll > span:nth-of-type(2) {
-    padding-right: 7%;
-    align-self: center;
-}
-.weaponChatRollMsg > div:nth-last-of-type(2) {
-    border-image: url(../img/border.png) 10 stretch;
-    border-top: 5px solid black;
-    border-bottom: 5px solid black;
-    margin-top: 3px;
-    margin-bottom: 3px;
-}
-.weaponChatRollMsg > div:last-of-type > div {
-    display: flex;
-    justify-content: space-between;
 }
 .wepAtkDiceRoll .profileNoteRow > span {
     width: 100%;
@@ -7394,262 +7475,408 @@ h6 {
 /* #endregion */
 
 
-/* #region @Roll-Offense-Defense */
-.rollTextMargin {
-    margin: 0 7%;
+/* #region Roll cards — Night Watch and Ivory Tiles */
+.chat-message:has(.abfRollCard) {
+    padding: 0;
+    border: 0;
+    border-radius: 11px;
+    background: none;
 }
-.offenseDmgPen {
-    display: flex;
-    justify-content: space-between;
+.chat-message .message-content:has(.abfRollCard) {
+    overflow: visible;
+    padding: 0;
 }
-.rollChatNote {
-    border-top: 1px dashed gray;
-    border-bottom: 1px dashed gray;
+.abfRollCard {
+    --rc-paper: #192131;
+    --rc-tile: #232e42;
+    --rc-soft: #2c384c;
+    --rc-line: #3a465a;
+    --rc-ink: #f2f0e7;
+    --rc-number: #fff;
+    --rc-muted: #b3bccd;
+    --rc-accent: #f2bd76;
+    --rc-warm: #453936;
+    --rc-good: #83e3bb;
+    --rc-green: #203f40;
+    --rc-bad: #ffa2a5;
+    --rc-red: #502e3b;
+    --rc-private: #cdadff;
+    --rc-mist: #393254;
+    --rc-blue: #a5cfff;
+    --rc-sky: #233b58;
+    --rc-button: #eec48c;
+    --rc-button-text: #25232a;
+    --rc-open: #94dfbf;
+    --rc-open-text: #142f28;
+    --rc-fumble: #ffabae;
+    color-scheme: dark;
+    padding: 12px;
+    background: var(--rc-paper);
+    color: var(--rc-ink);
+    border: 1px solid var(--rc-line);
+    border-radius: 11px;
+    box-shadow: 0 2px 5px #10152024;
+    font: 400 var(--font-size-14, 14px)/1.25 var(--font-sans, Signika, sans-serif);
+    font-variant-numeric: tabular-nums;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
 }
-
-
-/* #endregion */
-
-/* #region @Workflow-Combat */
-.offenseTargetsHeader {
+[data-theme="light"] .abfRollCard {
+    --rc-paper: #fcfaf4;
+    --rc-tile: #fffefa;
+    --rc-soft: #f0ece3;
+    --rc-line: #ded9cf;
+    --rc-ink: #29252a;
+    --rc-number: #000;
+    --rc-muted: #6c655e;
+    --rc-accent: #974322;
+    --rc-warm: #f9e5d6;
+    --rc-good: #12604d;
+    --rc-green: #deefe6;
+    --rc-bad: #ae3739;
+    --rc-red: #f9e2e4;
+    --rc-private: #654297;
+    --rc-mist: #f0eafa;
+    --rc-blue: #285b95;
+    --rc-sky: #e6eff8;
+    --rc-button: #333043;
+    --rc-button-text: #fff;
+    --rc-open: #18694f;
+    --rc-open-text: #fff;
+    --rc-fumble: #972e40;
+    color-scheme: light;
+}
+.chat-message:is(.whisper, .blind) .abfRollCard {
+    border-color: var(--rc-private);
+}
+.abfRollCard div.rcPower,
+.abfRollCard :is(.rcHeader, .rcTarget, .rcPair, .rcResult, .rcPowerHead, .rcStep, .rcDivider, .rcMultiplier) {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 100%;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    gap: 8px;
 }
-.offenseTargetsHeader::before,
-.offenseTargetsHeader::after {
-    content: "";
-    flex: 1;
-    border-top: 1px dotted #8a847f;
-    margin: 0 8px;
+.abfRollCard :is(.rcPair, .rcResult, .rcMultiplier) { justify-content: space-between; }
+.abfRollCard :is(.rcPair, .rcStep, .rcHeader, .rcTarget) { flex-wrap: wrap; row-gap: 4px; }
+.abfRollCard :is(.rcResult, .rcShield, .rcPower, .rcHistory, .rcDefender, .rcMultiplier, .rcDetails, .rcPair, .rcInfo, .rcArmor) {
+    margin-top: 8px;
 }
-.offenseTargetsHeaderCenter {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-    line-height: 1;
-}
-.offenseTargetsHeaderIcon {
-    font-size: 0.8rem;
-    color: #8a847f;
-}
-.offenseTargetsHeaderText {
-    line-height: 1;
-}
-.offenseTargetsHeaderChevron {
-    font-size: 0.9rem;
-    color: #3f342d;
-}
-.abfDefendButton[disabled] {
-    opacity: 0.45;
-    cursor: not-allowed;
-    filter: grayscale(100%);
-    pointer-events: none;
-}
-.abfDefendButton.abf-disabled-defense,
-.abfDefendButton:disabled {
-    opacity: 0.4;
-    filter: grayscale(100%);
-    cursor: not-allowed;
-    pointer-events: none;
-}
-.abfTargetList {
-    margin-top: 0.75rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid rgba(255,255,255,0.15);
-}
-.abfTargetRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0.25rem 0;
-}
-.abfTargetRowLeft {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-.abfTargetRowImg {
-    width: 24px;
-    height: 24px;
+.abfRollCard img.rcPortrait,
+.abfRollCard :is(.rcPower, .rcPowerHead) > img {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
     object-fit: cover;
-    border: 1px solid rgba(255,255,255,0.2);
 }
-/* #endregion */
-
-/* #region @Resolve-Chat-Combat */
-.resolveTargetsHeader {
+.abfRollCard :is(.rcTarget, .rcDefender) .rcPortrait { width: 28px; height: 28px; }
+.abfRollCard .rcIdentity { flex: 1 1 5em; min-width: 0; }
+.abfRollCard :is(.rcName, .rcTitle) { display: block; font-weight: 600; line-height: 1.15; }
+.abfRollCard .rcName { font-size: 1.2em; }
+.abfRollCard :is(.rcTitle, .rcDefender .rcName) { font-size: 1.12em; }
+.abfRollCard .rcSub {
+    font-size: .89em;
+    color: var(--rc-muted);
+    margin-top: 2px;
+}
+.abfRollCard .rcByline { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; font-size: .84em; }
+.abfRollCard .rcMeta { display: flex; flex-direction: column; align-items: end; gap: 2px; margin-left: auto; }
+.abfRollCard .abfResolutionTime { margin: 0; font-size: .77em; line-height: 1; color: var(--rc-muted); opacity: 1; }
+.abfRollCard .abfResolutionTime:empty { display: none; }
+.abfRollCard :is(.rcTag, .rcDivider, small) {
+    font-size: .74em;
+    letter-spacing: .055em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--rc-muted);
+}
+.abfRollCard .rcTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    background: var(--rc-soft);
+}
+.abfRollCard .rcAttack { background: var(--rc-warm); color: var(--rc-accent); }
+.abfRollCard .rcDefense { background: var(--rc-green); color: var(--rc-good); }
+.abfRollCard .rcFailure { background: var(--rc-red); color: var(--rc-bad); }
+.abfRollCard .rcMagic { background: var(--rc-mist); color: var(--rc-private); }
+.abfRollCard .rcTotal {
+    flex: none;
+    min-width: 50px;
+    text-align: center;
+    line-height: 1.1;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 1.65em;
+    font-weight: 600;
+    color: var(--rc-number);
+    background: var(--rc-soft);
+}
+.abfRollCard .rcTotal small { display: block; color: inherit; font-size: .45em; }
+.abfRollCard .rcGood, .abfRollCard .rcChange { color: var(--rc-good); }
+.abfRollCard .rcBad, .abfRollCard .rcChange .fumbleRoll { color: var(--rc-bad) !important; }
+.abfRollCard .rcChange .openRoll { color: inherit; }
+.abfRollCard .rcChange:has(.fumbleRoll) { color: var(--rc-bad); }
+.abfRollCard .rcTotal:is(.openRoll, .open-roll) { color: var(--rc-good); background: var(--rc-green); }
+.abfRollCard .rcTotal:is(.fumbleRoll, .fumble) { color: var(--rc-bad) !important; background: var(--rc-red); }
+.abfRollCard:not(.rcGM) .rcTotal.rcPrivateColor {
+    color: var(--rc-number) !important;
+    background: var(--rc-soft);
+}
+.abfRollCard.rcGM .rcTotal.rcSecret { background: var(--rc-mist); }
+.abfRollCard .abfPrivate { color: var(--rc-private); }
+.abfRollCard .rcTotal:is(.fumbleRoll, .openRoll, .fumble, .open-roll) .abfPrivate { color: inherit; }
+.abfRollCard img.abfPrivate { outline: 2px solid var(--rc-private); outline-offset: -2px; }
+.abfRollCard .rcHover { position: relative; }
+.abfRollCard .rcTip {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    bottom: calc(100% + 4px);
+    left: 0;
+    width: 100%;
+    padding: 7px;
+    background: var(--rc-tile);
+    color: var(--rc-ink);
+    border: 1px solid var(--rc-line);
+    box-shadow: 0 3px 12px #0004;
+    border-radius: 6px;
+    font-size: var(--font-size-13, 13px);
+    text-align: center;
+    pointer-events: none;
+}
+.abfRollCard .rcTip.gm-only { color: var(--rc-private); }
+.abfRollCard .rcTip > div + div { margin-top: 3px; }
+.abfRollCard .rcHover:is(:hover, :focus-within) > .rcTip { display: block; }
+.abfRollCard .rcStats {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    border-block: 1px solid var(--rc-line);
+    margin-top: 8px;
+    padding: 6px 0;
+    row-gap: 5px;
+}
+.abfRollCard .rcStats > div {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px 5px;
+    padding-inline: 4px;
+    text-align: center;
+}
+.abfRollCard .rcStats small { letter-spacing: .02em; }
+.abfRollCard .rcStats > div + div, .abfRollCard .rcArmor > div + div { border-left: 1px solid var(--rc-line); }
+.abfRollCard .rcArmor {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    text-align: center;
+    padding: 6px 0;
+    border-radius: 6px;
+    background: var(--rc-soft);
+}
+.abfRollCard .rcArmor small { display: block; font-size: clamp(9px, 4.1cqi, 12px); letter-spacing: 0; }
+.abfRollCard .rcDivider { margin: 12px 0 3px; letter-spacing: .1em; }
+.abfRollCard .rcDivider::after { content: ""; flex: 1; height: 1px; background: var(--rc-line); }
+.abfRollCard .rcHint { order: 2; font-size: 1.1em; letter-spacing: normal; text-transform: none; font-weight: 400; }
+.abfRollCard .rcTarget { padding: 6px 0; }
+.abfRollCard .rcTarget + .rcTarget { border-top: 1px solid var(--rc-line); }
+.abfRollCard .rcTarget:last-child { padding-bottom: 0; }
+.abfRollCard button {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-.resolveTargetsHeader::before,
-.resolveTargetsHeader::after {
-    content: "";
-    flex: 1;
-    border-top: 1px dotted #8a847f;
-    margin: 0 8px;
-}
-.resolveTargetsHeaderCenter {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-    line-height: 1;
-}
-.resolveTargetsHeaderIcon {
-    font-size: 0.8rem;
-    color: #8a847f;
-}
-.resolveTargetsHeaderText {
-    line-height: 1;
-}
-.resolveTargetsHeaderChevron {
-    font-size: 0.9rem;
-    color: #3f342d;
-}
-.resolveTargetsBody .resolveDefenderContainer {
-    padding: 4px 0px;
-}
-.resolveTargetsBody .resolveDefenderContainer:not(:last-of-type) {
-    border-bottom: 1px solid gray;
-}
-.resolveTargetsBody .resolveTargetsBody {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.resolveTargetsBody .resolveDefenderTopRow {
-    display: flex;
-    align-items: center;
-}
-.resolveTargetsBody .resolveDefenderPortraitWrap {
-    width: 48px;
-    height: 48px;
-    overflow: hidden;
-}
-.resolveTargetsBody .resolveDefenderName {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    width: 100%;
-    font-size: 1.2rem;
-}
-.resolveTargetsBody .resolveDefenderTotalDamageValue {
-    font-size: 1.1rem;
-    padding: 0 5px 0 0;
-}
-.resolveTargetsBody .resolveDefenderMiddle {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 5px;
-}
-.resolveTargetsBody .resolveDefenderStatsRow {
-    font-size: 0.9rem;
-}
-.resolveTargetsBody .resolveDefenderStat {
-    white-space: nowrap;
-}
-.resolveTargetsBody .resolveDefenderInfoRow {
-    font-size: 0.9rem;
-}
-.resolveTargetsBody .resolveDefenderApplyContainer {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-}
-.resolveTargetsBody .resolveDefenderApplyContainer > span{
-    font-size: 1rem;
-    opacity: 0.5;
-}
-.resolveTargetsBody .resolveDefenderApplyDmg {
-    display: flex;
+    white-space: normal;
     gap: 6px;
-    align-items: center;
-}
-.resolveTargetsBody .resolveDmgOption {
-    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: 32px;
+    padding: 7px 9px;
+    margin: 9px 0 0;
+    border: none;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 600;
+    background: var(--rc-button);
+    color: var(--rc-button-text);
     cursor: pointer;
 }
-.resolveTargetsBody .resolveDmgOption input {
-    display: none;
+.abfRollCard button > i { margin: 0; }
+.abfRollCard :is(.rcTarget, .rcHeader) button {
+    width: auto;
+    min-width: 72px;
+    min-height: 26px;
+    margin: 0;
+    font-size: .93em;
+    padding: 5px 9px;
 }
-.resolveTargetsBody .resolveDmgOption span {
+.abfRollCard .rcOpen { background: var(--rc-open); color: var(--rc-open-text); }
+.abfRollCard .rcFumble { background: var(--rc-fumble); color: var(--rc-open-text); }
+.abfRollCard button:disabled {
+    background: var(--rc-soft);
+    opacity: 1;
+    color: var(--rc-muted);
+    cursor: default;
+}
+.abfRollCard button:enabled:hover { filter: brightness(1.12); box-shadow: none; }
+.abfRollCard :is(summary, button, select):focus-visible { outline: 2px solid var(--rc-accent); }
+.abfRollCard :is(.rcInfo, .rcHistory, .rcPower, .rcShield) {
+    padding: 8px;
+    font-size: .93em;
+    border-radius: 6px;
+    background: var(--rc-soft);
+}
+.abfRollCard :is(.rcPower, .rcPowerHead) > img { border-radius: 6px; }
+.abfRollCard .rcDetails { color: var(--rc-muted); font-size: .94em; }
+.abfRollCard summary { cursor: pointer; }
+.abfRollCard summary:hover { color: var(--rc-accent); }
+.abfRollCard .rcPowerHead .rcSub { display: block; }
+.abfRollCard .rcPower:has(> .rcRich.gm-only) > summary::after,
+.abfRollCard .rcPower > .rcRich.gm-only { color: var(--rc-private); }
+.abfRollCard details.rcPower { padding: 0; }
+.abfRollCard .rcPower > summary { padding: 8px; border-radius: inherit; }
+.abfRollCard .rcPower > .rcRich { margin: 0 8px; padding-block: 8px; border-top: 1px solid var(--rc-line); }
+.abfRollCard .rcInfo > .rcDetails { margin-top: 0; }
+.abfRollCard :is(.rcPower, .rcInfo > .rcDetails) > summary {
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 3px 5px;
-    border: 2px solid #999;
-    border-radius: 6px;
-    min-width: 36px;
+    list-style: none;
 }
-.resolveTargetsBody .resolveDmgOption input:checked + span {
-    border-color: #7a2b2b;
-    box-shadow: inset 0 0 0 2px #7a2b2b;
-}
-.resolveTargetsBody .resolveDmgOption span::after {
+.abfRollCard .rcDefender > summary > .rcHeader::after,
+.abfRollCard :is(.rcPower, .rcInfo > .rcDetails) > summary::after {
     content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-left: 2px;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 0 auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
 }
-.resolveTargetsBody .resolveDmgOption input:checked + span::after {
-    background: #7a2b2b;
+.abfRollCard .rcDefender[open] > summary > .rcHeader::after,
+.abfRollCard :is(.rcPower, .rcInfo > .rcDetails)[open] > summary::after { transform: rotate(45deg); }
+.abfRollCard .rcStep + .rcStep { margin-top: 4px; }
+.abfRollCard .rcStep { gap: 5px; justify-content: center; }
+.abfRollCard .rcStep > i { color: var(--rc-muted); font-size: .75em; }
+.abfRollCard .rcNote, .abfRollCard :is(.rcRollNote, .rcAttackNote) > div { white-space: pre-line; }
+.abfRollCard :is(.rcRollNote, .rcAttackNote) { border: 1px solid var(--rc-line); }
+.abfRollCard :is(.rcRollNote, .rcAttackNote) > small { display: block; margin-bottom: 3px; }
+.abfRollCard :is(.rcNote, .rcRich) { padding: 5px 0; color: var(--rc-ink); max-height: 20em; overflow: auto; }
+.abfRollCard .rcDefender {
+    padding: 10px;
+    border: 1px solid var(--rc-line);
+    border-radius: 8px;
+    background: var(--rc-tile);
 }
-.resolveTargetsBody .resolveApplyButton {
-    display: flex;
-    justify-content: center;
-    margin: 5px 0 0 0;
-}
-.resolveTargetsBody .applyDamageToActors {
-    margin: 0;
-    width: 50%
-}
-/* #endregion */
-
-/* #region @Defensive @Roll */
-.defenseArmorDisplay {
-    display: grid;
-    grid-template-rows: auto auto;
-    width: 100%;
+.abfRollCard .rcDefender > summary { display: block; list-style: none; color: inherit; }
+.abfRollCard .rcDefender > summary > .rcHeader { flex-wrap: nowrap; gap: 6px; }
+.abfRollCard .rcDefender > summary > .rcHeader::after { color: var(--rc-muted); }
+.abfRollCard .rcDefender > summary:hover > .rcHeader::after { color: var(--rc-accent); }
+.abfRollCard .rcDefender > summary .rcChange { white-space: nowrap; }
+.abfRollCard .rcDamageFormula {
+    margin-top: 7px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: var(--rc-soft);
+    color: var(--rc-muted);
     text-align: center;
-    padding: 4px 0;
-    gap: 2px 0;
+    font-size: .88em;
+    cursor: help;
 }
-.defenseArmorDisplay .defenseArmorRow {
+.abfRollCard .rcDamageFormula i { margin-right: 4px; }
+.abfRollCard .rcDamageFormula:focus-visible { outline: 2px solid var(--rc-accent); }
+.abfRollCard .rcDamageFormula .rcTip { text-align: left; white-space: pre-line; text-wrap: balance; line-height: 1.4; }
+.abfRollCard .rcDamageFormula.abfPrivate, .abfRollCard .rcDamageFormula .abfPrivate { color: var(--rc-private); }
+.abfRollCard .rcBrief { margin-top: 6px; }
+.abfRollCard .rcDefender[open] > summary .rcBrief,
+.abfRollCard .rcDefender:not([open]) > summary .rcInfo { display: none; }
+.abfRollCard .rcDefender .rcStats b { white-space: nowrap; }
+.abfRollCard .rcChange { font-size: 1.15em; }
+.abfRollCard .rcPair { font-size: .93em; }
+.abfRollCard .rcDefender .rcTag { font-size: .78em; }
+.abfRollCard .rcShield { background: var(--rc-sky); color: var(--rc-blue); }
+.abfRollCard .rcShield .rcPair { margin: 0; }
+.abfRollCard .rcShield i { margin-right: 4px; }
+.abfRollCard .rcMeter { height: 5px; background: color-mix(in srgb, currentColor 18%, transparent); margin: 7px 0 5px; border-radius: 5px; }
+.abfRollCard .rcMeter > div { background: currentColor; border-radius: inherit; height: 100%; }
+.abfRollCard .rcMultiplier { color: var(--rc-muted); font-size: .9em; }
+.abfRollCard fieldset.rcMultiplier {
+    display: block;
+    min-width: 0;
+    margin-inline: 0;
+    padding: 0;
+    border: 0;
+}
+.abfRollCard .rcMultiplier legend { padding: 0; font: inherit; color: inherit; }
+.abfRollCard .rcFactors {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 3px;
+    margin-top: 5px;
 }
-.defenseArmorDisplay .defenseArmorCell:not(:last-child) {
-    border-right: 1px dashed gray;
+.abfRollCard .resolveDmgOption { position: relative; cursor: pointer; }
+.abfRollCard .resolveDmgOption input[type="radio"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
 }
-.defenseArmorDisplay .defenseArmorCell {
-    padding: 0px;
+.abfRollCard .resolveDmgOption span {
+    display: grid;
+    place-items: center;
+    min-height: 26px;
+    border: 1px solid var(--rc-line);
+    border-radius: 5px;
+    background: var(--rc-soft);
+    color: var(--rc-ink);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.abfRollCard .resolveDmgOption:hover span { border-color: var(--rc-accent); }
+.abfRollCard .resolveDmgOption input:focus-visible + span { outline: 2px solid var(--rc-accent); }
+.abfRollCard .resolveDmgOption input:checked + span {
+    background: var(--rc-button);
+    border-color: var(--rc-button);
+    color: var(--rc-button-text);
+}
+.abfRollCard :is(select.rcFactor, input.healingOverride) {
+    background-color: var(--rc-soft);
+    color: var(--rc-ink);
+    border: 1px solid var(--rc-line);
+    border-radius: 5px;
+    height: 26px;
+    font: inherit;
+    font-weight: 600;
+    padding: 2px 5px;
+}
+.abfRollCard select.rcFactor { width: 5em; flex: none; cursor: pointer; }
+.abfRollCard select.rcFactor option { background: var(--rc-paper); color: var(--rc-ink); }
+.abfRollCard input.healingOverride { flex: 0 1 42%; text-align: center; }
+.abfRollCard .rcHealing > .rcTag { margin-bottom: 6px; }
+@container (max-width: 245px) {
+    .abfRollCard .rcDefender .rcStats > div { flex: 1 1 0; flex-direction: column; align-items: center; }
+    .abfRollCard .rcDefender .rcStats small { font-size: .68em; }
+    .abfRollCard .rcChange { font-size: 1em; }
+    .abfRollCard .rcDefender { padding: 8px; }
 }
 /* #endregion */
-
-/*
-    **********
-    ----------
-    CHAT ITEMS
-    ----------
-    **********
-*/
 
 
 /* #region @Psychic-Matrix-Item @Chat */
+.itemChat .matrixSuccess { margin: 0 3%; }
+.itemChat .mastrixSuccessDesc {
+    border-block: 1px dashed currentColor;
+    margin: 3px 0;
+    padding: 3px 0;
+}
 .psychicChatButtons {
     display: flex;
     flex-direction: column;
@@ -7659,34 +7886,6 @@ h6 {
     align-self: center;
 }
 /* #endregion */
-
-
-
-
-
-
-
-
-
-.armorDisplay {
-    background: none;
-    border: none;
-    margin: 0;
-}
-.armorDisplay > tbody > tr {
-    background: none;
-    display: flex;
-    justify-content: space-around;
-}
-.armorDisplay > tbody > tr > td {
-    white-space: nowrap;
-    padding: 3px;
-}
-
-.iniExplodeRoll {
-    justify-content: center !important;
-    font-style: italic;
-}
 
 /* #region Basic Modifier Roll */
 .diceRollingTemp > label {
@@ -7712,7 +7911,7 @@ h6 {
     display: block;
 }
 
-/* #region Shared Chat Formats old-stuff */
+/* #region Modifier dialog */
 .oneModDialog .dialog-form {
     gap: .7rem;
 }
@@ -7722,111 +7921,12 @@ h6 {
 .oneModDialog .form-footer > button > span {
     font-size: .85rem;
 }
-.itemChatTitle > span {
-    display: flex;
-    justify-content: center;
-    font-size: 0.95rem;
-}
-.itemChatTitle > span:nth-of-type(2) {
-    font-size: 1.25rem;
-    border-image: url(../img/border.png) 10 stretch;
-    border-top: 5px solid black;
-    border-bottom: 5px solid black;
-}
-.explodeButtons {
-    display: flex;
-    justify-content: center;
-}
-.explodeButtons > button {
-    width: 75%;
-}
 /* #endregion */
-
-
-
-
-
-
-
-
-
-/*
-    --------
-    Sec Roll
-    --------
-*/
-.secondarychatmsg > div {
-    font-size: 17px;
-}
-.secondarychatmsg > div:nth-of-type(1) {
-    font-size: 23px;
-    display: flex;
-    justify-content: center;
-}
-.secondarychatmsg > div:not(:nth-of-type(1)) {
-    display: flex;
-    justify-content: space-between;
-}
-.chatPlainRoll.lastRoll {
-    border-image: url(../img/border.png) 10 stretch;
-    border-top: 5px solid black;
-    border-bottom: 5px solid black;
-    margin-top: 3px;
-    margin-bottom: 3px;
-}
-.chatPlainRoll {
-    font-size: 17px;
-    display: flex;
-    justify-content: space-between;
-}
-.chatPlainRoll > span:nth-of-type(1) {
-    padding-left: 7%;
-    max-width: 75%;
-}
-.chatPlainRoll > span:nth-of-type(2) {
-    padding-right: 7%;
-    align-self: center;
-}
-.secondarychatmsg .fumbleSeverity {
-    padding: 0 10%;
-}
-.secondarychatmsg > div:not(:nth-of-type(1)) > span:nth-of-type(1) {
-    padding-left: 10%;
-}
-.secondarychatmsg > div:not(:nth-of-type(1)) > span:nth-of-type(2) {
-    padding-right: 10%;
-}
-.fumbleSeverity {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-}
-.wepFumbleSeverity {
-    padding: 0 7%;
-    display: flex;
-    justify-content: space-between;
-    font-size: 17px;
-    border-top: 1px dashed black;
-}
-.openRollMod,
-.fumblerollmod {
-    height: 25px;
-    align-items: center;
-    padding: 0px;
-    margin: 0px;
-    border: 0px;
-    width: 80%;
-    display: initial;
-    margin-left: 10%;
-    background-color: #b5b3a4;
-}
-
-
 
 /*
     ***************
     ---------------
-         Temp
+    Temp
     ---------------
     ***************
 */
@@ -8506,3 +8606,174 @@ h6 {
     border: 1px solid var(--boxColor);
 }
 /* #endregion */
+
+/* Spell casting, projection and healing */
+.baseAbfalterV2 .spellPrompt {
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 0 3%;
+}
+.spellPrompt label:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.spellPrompt label > span:first-child {
+    flex: 1;
+}
+.spellPrompt label > :is(select, input[type="number"], input[type="range"]) {
+    flex: 0 1 60%;
+    min-width: 0;
+    width: 60%;
+}
+.baseAbfalterV2 .spellPrompt input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+.spellPrompt .spellMetaMagic {
+    min-width: 0;
+    margin: 2px 0;
+    padding: 3px 9px 7px;
+    border: 1px solid var(--boxColor);
+    border-radius: 5px;
+    background: var(--buttonBg);
+}
+.spellPrompt .spellMetaMagic legend {
+    padding: 0 5px;
+    font-weight: 600;
+}
+.spellPrompt .spellToggleRow:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+}
+.baseAbfalterV2 .spellPrompt button.spellToggle {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 6em;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--inputBorder);
+    border-radius: 4px;
+    font-size: var(--font-size-13);
+}
+.baseAbfalterV2 .spellPrompt button.spellToggle[aria-pressed="true"] {
+    background: var(--kiBought);
+    border-color: var(--kiBought);
+    font-weight: bold;
+}
+.baseAbfalterV2 .spellPrompt button.spellToggle:is(:hover, :focus-visible) {
+    outline: 1px solid var(--inputBorder);
+    outline-offset: 2px;
+}
+.baseAbfalterV2 .spellPrompt .spellRange input:focus-visible {
+    outline: 1px solid var(--armorPen);
+    outline-offset: 2px;
+}
+.spellPrompt .spellMetaMagic .spellRange:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42% 4ch;
+    min-height: 30px;
+}
+.spellRange strong {
+    text-align: right;
+    font-size: var(--font-size-13);
+}
+.baseAbfalterV2 .spellPrompt .spellRange input[type="range"] {
+    --spell-thumb: 17px;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    touch-action: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+.spellPrompt .spellRange input[type="range"]::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--armorPen) var(--filled), var(--inputBorder) var(--filled));
+}
+.spellPrompt .spellRange input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--spell-thumb);
+    height: var(--spell-thumb);
+    margin-top: calc((5px - var(--spell-thumb)) / 2);
+    border-radius: 50%;
+    background: var(--textColor);
+    border: 2px solid var(--armorPen);
+}
+.spellPrompt .spellPassive {
+    font-size: var(--font-size-13);
+    padding: 2px 0 5px;
+}
+.spellPrompt .spellExtraCost {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid var(--boxColor);
+    text-align: right;
+    font-weight: 600;
+}
+.spellPrompt .spellPassive:empty,
+.spellPrompt .spellExtraCost:empty,
+.spellPrompt > div:empty,
+.spellPrompt > small:empty,
+.spellPrompt details:has(#spellCastDescription:empty),
+.spellPrompt .spellMetaMagic span:empty {
+    display: none;
+}
+.spellPrompt.castSpellPrompt > label > select {
+    flex-basis: 65%;
+}
+.castSpellPrompt #spellCastResourcePreview {
+    border-top: 1px solid var(--boxColor);
+    padding-top: 5px;
+}
+.castSpellPrompt #spellCastResourcePreview > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+.castSpellPrompt #spellCastResourcePreview strong {
+    white-space: nowrap;
+}
+.castSpellPrompt #spellCastResourcePreview > div:has(strong:empty),
+.castSpellPrompt #spellCastResourcePreview > div:empty,
+.castSpellPrompt #spellCastResourcePreview:not(:has(strong:not(:empty), #spellCastWarning:not(:empty))) {
+    display: none;
+}
+.castSpellPrompt #spellCastMaintenance {
+    margin-left: 4px;
+}
+.castSpellPrompt #spellCastWarning {
+    white-space: pre-line;
+    border-left: 3px solid var(--armorPen);
+    padding-left: 8px;
+    font-weight: 600;
+}
+.spellPrompt summary {
+    cursor: pointer;
+}
+.spellPrompt #spellCastDescription {
+    max-height: 9em;
+    overflow: auto;
+    white-space: pre-line;
+}
+.baseAbfalterV2 .spellSummary {
+    padding: 4px 7px;
+    border-radius: 3px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    font-weight: 600;
+}

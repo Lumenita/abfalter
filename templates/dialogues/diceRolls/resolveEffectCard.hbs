@@ -1,104 +1,56 @@
-<div class="abfalterChatHeader">
-    <img class="abfalterChatPortrait" src="{{basicInfo.portrait}}">
-
-    <div class="abfalterChatHeaderNames">
-        <span class="abfalterChatActor">{{basicInfo.name}}</span>
-        <span class="abfalterCharUser">{{basicInfo.userName}}</span>
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.rollCard.attacker" icon="fa-bolt" tone="rcMagic"}}
+    {{#if resolveData.effectDetails.useProj}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollResult.hbs" view=basicInfo.view color=resolveData.attackColor label=resolveData.effectDetails.label source=resolveData.effectDetails.actionName total=resolveData.attackerValue unit="abfalter.projection"}}
+    {{else}}
+    <strong class="rcTitle">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=resolveData.effectDetails.label hidden=basicInfo.view.hideLabel placeholder=(localize "abfalter.effect")}}</strong>
+    {{/if}}
+    <div class="rcStats">
+        <div><small>{{localize "abfalter.resShort"}}</small>
+            <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=resolveData.effectDetails.resValue hidden=basicInfo.view.hideDifficulty}}</b>
+            {{#each resolveData.effectDetails.resTypeList}}{{localize (concat "abfalter." this)}}{{#unless @last}}, {{/unless}}{{/each}}
+        </div>
+        {{#if resolveData.effectDetails.useAT}}
+        {{#if resolveData.effectDetails.atLabel}}
+        <div><small>{{localize "abfalter.armor"}}</small><b>{{localize (concat "abfalter." resolveData.effectDetails.atLabel)}}</b></div>
+        {{/if}}
+        {{/if}}
     </div>
-
-    <div class="abfResolutionTime"></div>
-</div>
-
-<div class="baseAbfalterV2 resolveCombatMsg">
-    <div>
-        <span>{{localize "abfalter.effectResults"}}</span>
-    </div>
-
-    <div class="resolveAttackContainer">
-        <div class="resolveAttackData">
-            <label>
-                <span>{{resolveData.effectDetails.label}}</span>
-            </label>
-
-            <label>
-                {{#if resolveData.effectDetails.useProj}}
-                <span>
-                    {{localize "abfalter.projection"}}: {{resolveData.attackerValue}} |
-                </span>
-                {{/if}}
-
-                <span>
-                    {{localize "abfalter.resistance"}}: {{resolveData.effectDetails.resValue}}
-                </span>
-            </label>
-
-            <label>
-                <span>{{localize "abfalter.resTypes"}}:</span>
-
-                {{#each resolveData.effectDetails.resTypeList as |type|}}
-                    <span>{{localize (concat "abfalter." type)}}{{#unless @last}}, {{/unless}}</span>
-                {{/each}}
-            </label>
-
-            {{#if resolveData.effectDetails.useAT}}
-            <label>
-                <span>
-                    {{localize "abfalter.armor"}}:
-                    {{localize (concat "abfalter." resolveData.effectDetails.atLabel)}}
-                </span>
-            </label>
+    <div class="rcDivider"><span>{{localize "abfalter.effectResults"}}</span></div>
+    {{#each resolveData.defenderValues as |defender key|}}
+    <div class="rcDefender" data-defender-id="{{key}}">
+        <div class="rcHeader">
+            {{> "systems/abfalter/templates/dialogues/partials/defenderHeader.hbs" defender=defender}}
+            {{#if defender.resistanceAccepted}}
+            {{#if defender.resistanceOutcome}}
+            <span class="rcTag {{#ifEquals defender.resistanceOutcome "resisted"}}rcDefense{{else}}rcFailure{{/ifEquals}} {{#if defender.hideResistanceOutcome}}gm-only abfPrivate{{/if}}">
+                {{#if defender.hideResistanceOutcome}}⟨{{/if}}{{localize (concat "abfalter." defender.resistanceOutcome)}}{{#if defender.hideResistanceOutcome}}⟩{{/if}}
+            </span>
+            {{#if defender.hideResistanceOutcome}}<span class="rcTag player-only">{{localize "abfalter.rollCard.completed"}}</span>{{/if}}
+            {{else}}
+            <span class="rcTag">{{localize "abfalter.rollCard.completed"}}</span>
+            {{/if}}
+            {{else if defender.requiresResistance}}
+            <button type="button" class="resolveResistanceCheck" data-token-id="{{key}}">{{localize "abfalter.rollRes"}}</button>
+            {{else}}
+            <span class="rcTag rcDefense"><i class="fa-solid fa-check"></i>{{localize "abfalter.resisted"}}</span>
             {{/if}}
         </div>
-    </div>
-
-    <div>
-        <div class="resolveTargetsHeader">
-            <span class="resolveTargetsHeaderCenter">
-                <i class="fa-solid fa-shield-halved resolveTargetsHeaderIcon"></i>
-                <span class="resolveTargetsHeaderText">{{localize "abfalter.targets"}}</span>
-                <i class="fas fa-caret-right resolveTargetsHeaderChevron"></i>
-            </span>
+        {{#if ../resolveData.effectDetails.useProj}}
+        <div class="rcStats">
+            <div><small>{{localize "abfalter.defense"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.defenseTotal hidden=defender.view.hideTotal}}</b></div>
+            {{#if ../resolveData.effectDetails.useAT}}
+            <div><small>{{localize "abfalter.finalAt"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.effectiveArmor hidden=defender.view.hideFinalArmor}}</b></div>
+            {{/if}}
+            <div><small>{{localize "abfalter.diff"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.difference hidden=../basicInfo.view.hideDifference}}</b></div>
         </div>
-
-        <div class="resolveTargetsBody">
-            {{#each resolveData.defenderValues as |defender key|}}
-            <div class="resolveDefenderContainer" data-defender-index="{{key}}" data-defender-id="{{key}}">
-                <div class="resolveDefenderTopRow">
-                    <img class="resolveDefenderPortraitWrap" src="{{defender.portrait}}">
-                    <div class="resolveDefenderName">{{defender.name}}</div>
-
-                    {{#if defender.requiresResistance}}
-                    <button type="button" class="resolveResistanceCheck" data-token-id="{{key}}">
-                        {{localize "abfalter.rollRes"}}
-                    </button>
-                    {{else}}
-                    <div class="openRoll">
-                        {{localize "abfalter.resisted"}}
-                    </div>
-                    {{/if}}
-                </div>
-
-                <div class="resolveDefenderMiddle">
-                    {{#if ../resolveData.effectDetails.useProj}}
-                        <div class="resolveDefenderStatsRow">
-                            <span class="resolveDefenderStat">
-                                {{localize "abfalter.defense"}}: {{defender.defenseTotal}} |
-                            </span>
-
-                            {{#if ../resolveData.effectDetails.useAT}}
-                            <span class="resolveDefenderStat">
-                                {{localize "abfalter.finalAt"}}: {{defender.effectiveArmor}} | 
-                            </span>
-                            {{/if}}
-                            
-                            <span class="resolveDefenderStat">
-                                {{localize "abfalter.diff"}}: {{defender.difference}}
-                            </span>
-                        </div>
-                    {{/if}}
-                </div>
-            </div>
-            {{/each}}
-        </div>
+        {{/if}}
+        {{#if defender.pierceResBonus}}
+        <div class="rcSub {{#if ../basicInfo.view.hideDifficulty}}gm-only abfPrivate{{/if}}">MR difficulty: {{defender.resValue}} + {{defender.pierceResBonus}} (Pierce Resistances)</div>
+        {{/if}}
+        {{#if defender.immunityBonus}}
+        <div class="gm-only abfPrivate">{{localize "abfalter.immunity.label"}} · {{localize "abfalter.resistance"}} +{{defender.immunityBonus}}</div>
+        {{/if}}
     </div>
-</div>
+    {{/each}}
+</article>

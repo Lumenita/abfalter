@@ -517,6 +517,12 @@ export async function dpOffSetsWindow(actorData) {
     });
 }
 
+export function zeonAccumulate(actor, amount) {
+    const {actual, finalHalf, finalFull} = actor.system.maccu;
+    const gain = amount === "half" ? finalHalf : finalFull;
+    return actor.update({"system.maccu.actual": Math.floor(actual + gain)});
+}
+
 const KI_ATTRIBUTES = ["agi", "dex", "con", "str", "pow", "wp"];
 export function kiAccumulate(actor, amount = "full") {
     const attributes = ["agi", "con", "dex", "str", "pow", "wp"];
@@ -672,6 +678,11 @@ export async function kiCast(actor) {
     const getActivationEntries = selected =>
         selected.filter(entry => entry.mode === "cast");
 
+    // A combat activation clears every accumulation, including unused attributes.
+    // A hold alone only pays its preparation cost.
+    const clearsAccumulation = selected =>
+        selected.some(entry => entry.mode === "cast") && !!game.combat?.getCombatantForActor(actor);
+
     const canPayAccumulation = selected => {
         const costs = sumEntries(getAccumulationEntries(selected));
 
@@ -713,11 +724,13 @@ export async function kiCast(actor) {
         const accumCosts = sumEntries(getAccumulationEntries(selected));
         const actualCosts = sumEntries(getActivationEntries(selected));
 
+        const clear = clearsAccumulation(selected);
         const accumParts = KI_ATTRIBUTES
-            .filter(attr => accumCosts[attr] > 0)
+            .filter(attr => accumCosts[attr] > 0 || (clear && actor.system.kiPool[attr]?.current))
             .map(attr => {
                 const current = actor.system.kiPool[attr]?.current ?? 0;
-                const remaining = current - accumCosts[attr];
+                const available = current - accumCosts[attr];
+                const remaining = clear ? Math.min(0, available) : available;
                 return `${localizedAttr(attr)} ${formatRemaining(remaining)}`;
             });
 
@@ -833,11 +846,11 @@ export async function kiCast(actor) {
                     const actualCosts = sumEntries(getActivationEntries(selected));
                     const actorUpdate = {};
 
-                    // Pay accumulated/current Ki for newly prepared techniques.
+                    const clear = clearsAccumulation(selected);
                     for (const attr of KI_ATTRIBUTES) {
-                        if (accumCosts[attr] <= 0) continue;
+                        if (!clear && accumCosts[attr] <= 0) continue;
 
-                        actorUpdate[`system.kiPool.${attr}.current`] =
+                        actorUpdate[`system.kiPool.${attr}.current`] = clear ? 0 :
                             (actor.system.kiPool[attr]?.current ?? 0) - accumCosts[attr];
                     }
 
@@ -884,19 +897,6 @@ export async function kiCast(actor) {
 
                     if (itemUpdates.length) {
                         await actor.updateEmbeddedDocuments("Item", itemUpdates);
-                    }
-
-                    const casted = selected.some(entry => entry.mode === "cast");
-                    if (casted && game.combat) {
-                        const combatant = game.combat.getCombatantForActor(actor);
-
-                        if (combatant) {
-                            await combatant.setFlag(
-                                "abfalter",
-                                "kiCastRound",
-                                game.combat.round
-                            );
-                        }
                     }
 
                     return "confirm";

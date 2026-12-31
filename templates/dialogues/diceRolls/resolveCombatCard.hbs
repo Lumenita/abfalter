@@ -1,164 +1,105 @@
-<div class="abfalterChatHeader">
-    <img class="abfalterChatPortrait" src="{{basicInfo.portrait}}">
-
-    <div class="abfalterChatHeaderNames">
-        {{#if atkSettings.atkTokName}}
-        <span class="abfalterChatActor">{{basicInfo.name}}</span>
-        {{else}}
-        <span class="gm-only abfalterChatActor">{{basicInfo.name}}</span>
-        <span class="player-only abfalterChatActor">{{localize "abfalter.unknown"}}</span>
-        {{/if}}
-        <span class="abfalterCharUser">{{basicInfo.userName}}</span>
-    </div>
-    
-    <div class="abfResolutionTime"></div>
-</div>
-
-
-<div class="baseAbfalterV2 resolveCombatMsg">
-    <div>
-        <span> {{localize "abfalter.combatResults"}} </span>
-    </div>
-
-    <div class="resolveAttackContainer">
-        <div class="resolveAttackData">
-            <label>
-                <span>
-                    {{resolveData.attackerValues.attackSubLabel}} ({{resolveData.attackerValues.attackName}})
-                </span>
-            </label>
-            <label>
-                {{#if resolveData.atkSettings.atkFinValue}}
-                <span>{{localize "abfalter.attack"}}: {{resolveData.attackerValues.finalValue}} | </span>
-                {{else}}
-                <span class="gm-only">{{localize "abfalter.attack"}}: {{resolveData.attackerValues.finalValue}} | </span>
-                <span class="player-only">{{localize "abfalter.attack"}}: ??? | </span>
-                {{/if}}
-
-                {{#if resolveData.atkSettings.atkDmg}}
-                <span>{{localize "abfalter.damage"}}: {{resolveData.attackerValues.dmg}} {{localize (concat "abfalter." resolveData.attackerValues.dmgType)}} | </span>
-                {{else}}
-                <span class="gm-only">{{localize "abfalter.damage"}}: {{resolveData.attackerValues.dmg}} {{localize (concat "abfalter." resolveData.attackerValues.dmgType)}} | </span>
-                <span class="player-only">{{localize "abfalter.damage"}}: ??? {{localize (concat "abfalter." resolveData.attackerValues.dmgType)}} | </span>
-                {{/if}}
-
-                {{#if resolveData.atkSettings.atkAtPen}}
-                <span>{{localize "abfalter.atPen"}}: {{resolveData.attackerValues.atPen}}</span>
-                {{else}}
-                <span class="gm-only">{{localize "abfalter.atPen"}}: {{resolveData.attackerValues.atPen}}</span>
-                <span class="player-only">{{localize "abfalter.atPen"}}: ???</span>
-                {{/if}}
-            </label>
-        </div>
-        <!-- <div class="resolveAttackExtra">
-            <span>
-                Other notes
-            </span>
-        </div> -->
-    </div>
-
-    <div>
-        <div class="resolveTargetsHeader">
-            <span class="resolveTargetsHeaderCenter">
-                <i class="fa-solid fa-heart-crack resolveTargetsHeaderIcon"></i>
-                <span class="resolveTargetsHeaderText">{{localize "abfalter.apply"}}</span>
-                <i class="fas fa-caret-right resolveTargetsHeaderChevron"></i>
-            </span>
-        </div>
-
-        <div class="resolveTargetsBody">
-            {{#each resolveData.defenderValues as |defender key|}}
-            <div class="resolveDefenderContainer" data-defender-index="{{key}}" data-defender-id="{{key}}" data-base-damage="{{defender.totalDmg}}">
-                <div class="resolveDefenderTopRow">
-                    <img class="resolveDefenderPortraitWrap" src="{{defender.portrait}}">
-                    {{#if defender.defSettings.defTokName}}
-                    <div class="resolveDefenderName">{{defender.name}}</div>
-                    {{else}}
-                    <div class="resolveDefenderName gm-only">{{defender.name}}</div>
-                    <div class="resolveDefenderName player-only">???</div>
-                    {{/if}}
-
-                    {{#if defender.defSettings.resDefDmgTaken}}
-                    <div class="resolveDefenderTotalDamageValue {{defender.dmgColor}}">{{defender.totalDmg}}</div>
-                    {{else}}
-                    <div class="resolveDefenderTotalDamageValue gm-only {{defender.dmgColor}}">{{defender.totalDmg}}</div>
-                    <div class="resolveDefenderTotalDamageValue player-only">???</div>
-                    {{/if}}
-                </div>
-
-                <div class="resolveDefenderMiddle">
-                    <div class="resolveDefenderStatsRow">
-                        {{#if defender.defSettings.defFinValue}}
-                        <span class="resolveDefenderStat">{{localize "abfalter.defense"}}: {{defender.defenseTotal}} |  </span>
-                        {{else}}
-                        <span class="resolveDefenderStat gm-only">{{localize "abfalter.defense"}}: {{defender.defenseTotal}} |  </span>
-                        <span class="resolveDefenderStat player-only">{{localize "abfalter.defense"}}: ??? |  </span>
-                        {{/if}}
-
-                        {{#if defender.defSettings.resFinalAT}}
-                        <span class="resolveDefenderStat">{{localize "abfalter.finalAt"}}: {{defender.effectiveArmor}} | </span>
-                        {{else}}
-                        <span class="resolveDefenderStat gm-only">{{localize "abfalter.finalAt"}}: {{defender.effectiveArmor}} | </span>
-                        <span class="resolveDefenderStat player-only">{{localize "abfalter.finalAt"}}: ??? | </span>
-                        {{/if}}
-
-                        {{#if defender.defSettings.resDefDmgPer}}
-                        <span class="resolveDefenderStat">{{localize "abfalter.dmgShort"}}: {{defender.dmgPercentage}}% </span>
-                        {{else}}
-                        <span class="resolveDefenderStat gm-only">{{localize "abfalter.dmgShort"}}: {{defender.dmgPercentage}}% </span>
-                        <span class="resolveDefenderStat player-only">{{localize "abfalter.dmgShort"}}: ???% </span>
-                        {{/if}}
-                    </div>
-
-                    <div class="resolveDefenderInfoRow">
-                        <span class="gm-only">{{defender.dmgInfoGM}}</span>
-                        <span class="player-only">{{defender.dmgInfoPlayer}}</span>
-                    </div>
-                </div>
-                {{#unless @root.resolveData.resolved}}
-                <div class="gm-only resolveDefenderApplyContainer">
-                    <span>x</span>
-                    <div class="resolveDefenderApplyDmg">
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="-1">
-                            <span>-1</span>
-                        </label>
-
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="0">
-                            <span>0</span>
-                        </label>
-
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="0.5">
-                            <span>½</span>
-                        </label>
-
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="1" checked>
-                            <span>1</span>
-                        </label>
-
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="1.5">
-                            <span>1.5</span>
-                        </label>
-
-                        <label class="resolveDmgOption">
-                            <input type="radio" name="dmg-{{key}}" value="2">
-                            <span>2</span>
-                        </label>
-                    </div>
-                </div>
-                {{/unless}}
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.rollCard.attacker" icon="fa-swords" tone="rcAttack"}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollResult.hbs" view=basicInfo.view color=resolveData.attackColor label=resolveData.attackerValues.attackName source=resolveData.attackerValues.attackSubLabel total=resolveData.attackerValues.finalValue unit="abfalter.attack" formula=resolveData.attackerValues.formula}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollStats.hbs" view=basicInfo.view damage=resolveData.attackerValues.dmg damageType=resolveData.attackerValues.dmgType pen=resolveData.attackerValues.atPen}}
+    <div class="rcDivider"><span>{{localize "abfalter.rollCard.defenders"}} · {{resolveData.defenderIds.length}}</span></div>
+    {{#each resolveData.defenderValues as |defender key|}}
+    <details class="rcDefender resolveDefenderContainer" data-defender-id="{{key}}" data-base-damage="{{defender.totalDmg}}" {{#unless @root.resolveData.resolved}}open{{/unless}}>
+        <summary>
+            <div class="rcHeader">
+                {{> "systems/abfalter/templates/dialogues/partials/defenderHeader.hbs" defender=defender}}
+                <strong class="rcChange {{#unless defender.defSettings.resDefDmgTaken}}gm-only abfPrivate{{/unless}}">
+                    <span class="resolveDefenderTotalDamageValue {{defender.dmgColor}}">{{defender.totalDmg}}</span> {{localize "abfalter.lp"}}
+                </strong>
+                {{#unless defender.defSettings.resDefDmgTaken}}<strong class="player-only">???</strong>{{/unless}}
             </div>
-            {{/each}}
+            {{#if defender.defended}}
+            <div class="rcPair {{#unless defender.defSettings.resDefInfoMsg}}gm-only abfPrivate{{/unless}}">
+                <span class="rcTag rcDefense"><i class="fa-solid fa-check"></i>{{localize "abfalter.rollCard.defended"}}</span>
+                <span class="rcGood"><i class="fa-solid fa-reply"></i> {{localize "abfalter.rollCard.counter"}}
+                    {{#if defender.defSettings.resCcNum}}<b>+{{defender.ccBonus}}</b>{{else}}<b class="gm-only abfPrivate">⟨+{{defender.ccBonus}}⟩</b><b class="player-only">???</b>{{/if}}
+                </span>
+            </div>
+            {{else}}
+            <div class="rcBrief {{#unless defender.defSettings.resDefInfoMsg}}gm-only abfPrivate{{/unless}}">
+                {{#if defender.dmgPercentage}}
+                <span class="rcTag rcFailure">{{localize "abfalter.rollCard.hit"}}</span>
+                {{else}}
+                <span class="rcTag">{{localize "abfalter.rollCard.grazed"}}</span>
+                {{/if}}
+            </div>
+            <div class="rcInfo gm-only {{#if defender.hiddenInfo}}abfPrivate{{/if}}">{{defender.dmgInfoGM}}</div>
+            <div class="rcInfo player-only">{{defender.dmgInfoPlayer}}</div>
+            {{/if}}
+            {{#if defender.applicationReview}}<div class="gm-only rcBad">{{localize "abfalter.supernaturalShield.applicationReview"}}</div>{{/if}}
+        </summary>
+        <div class="rcStats">
+            <div><small>{{localize "abfalter.defense"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.defenseTotal hidden=defender.view.hideTotal}}</b></div>
+            <div><small>{{localize "abfalter.finalAt"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.effectiveArmor hidden=defender.view.hideFinalArmor}}</b></div>
+            <div><small>{{localize "abfalter.dmgShort"}}</small><b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.dmgPercentage suffix="%" hidden=defender.view.hidePercentage}}</b></div>
         </div>
-
-        {{#unless resolveData.resolved}}
-        <div class="gm-only resolveApplyButton">
-            <button class="applyDamageToActors">{{localize "abfalter.apply"}}</button>
+        {{#if defender.damageFormula}}
+        <div class="rcHover rcDamageFormula {{#if defender.hideDamageFormula}}gm-only abfPrivate{{/if}}" tabindex="0">
+            <i class="fa-solid fa-calculator"></i> {{localize "abfalter.rollCard.damageFormula"}}
+            <div class="rcTip {{#if defender.hideDamageFormula}}abfPrivate{{/if}}">
+                {{~#if defender.hideDamageFormula~}}
+                    ⟨{{defender.damageFormula}}⟩
+                {{~else if defender.playerDamageFormula~}}
+                    <span class="gm-only">{{defender.damageFormula}}</span><span class="player-only">{{defender.playerDamageFormula}}</span>
+                {{~else~}}
+                    {{defender.damageFormula}}
+                {{~/if~}}
+            </div>
         </div>
+        {{/if}}
+        {{#if defender.immunity}}
+        <div class="rcSub gm-only abfPrivate">{{localize "abfalter.immunity.label"}} ·
+            {{#if defender.immunity.baseReduction}}{{localize "abfalter.base"}} −{{defender.immunity.baseReduction}}
+            {{else}}{{localize (concat "abfalter." defender.immunity.strength)}}{{/if}}
+        </div>
+        {{/if}}
+        {{#if defender.shieldId}}
+        <div class="rcShield gm-only">
+            <strong><i class="fa-solid fa-shield-halved"></i> {{defender.shieldName}}</strong>
+            {{#if defender.shieldUnavailable}}
+            <div class="rcBad">{{localize "abfalter.supernaturalShield.resolutionShieldUnavailable"}}</div>
+            {{else}}
+            {{#with defender.shieldResult}}
+            <div class="rcMeter"><div style="width: {{abfShieldPercent this}}%"></div></div>
+            <div class="rcPair">
+                <b>{{#if shieldDamage}}{{beforeLP}} → {{/if}}{{remainingLP}} / {{maxLP}} {{localize "abfalter.lp"}}</b>
+                <span>{{localize "abfalter.supernaturalShield.shieldDamage"}}: {{shieldDamage}}</span>
+            </div>
+            {{#if overflowDamage}}<div>{{localize "abfalter.supernaturalShield.overflowDamage"}}: {{overflowDamage}} {{localize "abfalter.lp"}}</div>{{/if}}
+            {{#if atPenBonus}}<div>{{localize "abfalter.atPen"}}: +{{atPenBonus}}</div>{{/if}}
+            {{#if shattered}}<div class="rcBad">{{localize "abfalter.supernaturalShield.shattered"}}</div>{{/if}}
+            {{/with}}
+            {{/if}}
+        </div>
+        {{/if}}
+        {{#if defender.applied}}<div class="gm-only rcGood"><i class="fa-solid fa-check"></i> {{localize "abfalter.rollCard.applied"}}</div>{{/if}}
+        {{#unless @root.resolveData.resolved}}
+        {{#unless @root.resolveData.processing}}
+        <fieldset class="gm-only rcMultiplier">
+            <legend>{{#if defender.shieldResult.blocked}}{{localize "abfalter.rollCard.overflowMultiplier"}}{{else}}{{localize "abfalter.rollCard.damageMultiplier"}}{{/if}}</legend>
+            <div class="rcFactors">
+                {{#each (array -1 0 0.5 1 1.5 2) as |factor|}}
+                <label class="resolveDmgOption">
+                    <input type="radio" name="dmg-{{@root.resolveData.sourceAttackMessageId}}-{{key}}" value="{{factor}}" {{#ifEquals factor 1}}checked{{/ifEquals}}>
+                    <span>×{{#ifEquals factor 0.5}}½{{else}}{{factor}}{{/ifEquals}}</span>
+                </label>
+                {{/each}}
+            </div>
+        </fieldset>
         {{/unless}}
-    </div>
-</div>
+        {{/unless}}
+    </details>
+    {{/each}}
+    {{#unless resolveData.resolved}}
+    {{#if resolveData.processing}}
+    <div class="gm-only rcSub">{{localize "abfalter.supernaturalShield.processing"}}</div>
+    {{else}}
+    <button type="button" class="gm-only applyDamageToActors"><i class="fa-solid fa-check"></i>{{localize "abfalter.rollCard.apply"}}</button>
+    {{/if}}
+    {{/unless}}
+</article>

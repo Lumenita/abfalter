@@ -1,21 +1,8 @@
-{{> "systems/abfalter/templates/dialogues/partials/customChatHeader.hbs"}}
-
-<div class="baseAbfalterV2 defaultRollMsg autoDefRollMsg" data-actor-id="{{actor._id}}">
-    <div>
-        <span> {{secondaryDetails.name}} </span>
-    </div>
-
-    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs"}}
-
-    {{#each rollData as |roll i|}}
-    <label class="explodeButtons">
-        {{#if roll.explode}}
-        <button class="secondaryContinuationRoll" data-roll-type="open" data-actor-id="{{actor._id}}"> {{localize "abfalter.dialogs.openRoll"}} </button>
-        {{/if}}
-        {{#if roll.fumble}}
-        <button class="secondaryContinuationRoll" data-roll-type="fumble" data-actor-id="{{actor._id}}"> {{localize "abfalter.dialogs.fumbleSeverity2"}} </button>
-        {{/if}}
-    </label>
-    </label>
-    {{/each}}
-</div>
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{#if secondaryDetails.typeName}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.projection" icon="fa-bolt" tone="rcMagic"}}
+    {{else}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.ability" icon="fa-dice-d20" tone=""}}
+    {{/if}}
+    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs" series=(abfRollSeries rollData) view=basicInfo.view continuation="secondaryContinuationRoll"}}
+</article>

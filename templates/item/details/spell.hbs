@@ -1,9 +1,11 @@
-<section class="baseAbfalter itemPage tab {{tabs.details.cssClass}}" data-group="{{tabs.details.group}}" data-tab="{{tabs.details.id}}">
+<section class="baseAbfalterV2 itemPageV2 tab {{tabs.details.cssClass}}" data-group="{{tabs.details.group}}" data-tab="{{tabs.details.id}}">
     <fieldset>
         <legend> {{ localize "abfalter.generalDetails" }} </legend>
-        <label class="itemSimpleLabel"> <span> {{localize "abfalter.path"}} </span> <input type="text" name="system.path" value="{{system.path}}" /> </label>
-        <label class="itemSimpleLabel"> <span> {{localize "abfalter.level"}} </span> <input type="number" name="system.level" value="{{system.level}}" /> </label>
-        <div class="csSelect itemSimpleLabel">
+        <div class="abfDivFormat">
+            <label class="itemSimpleLabel"> <span> {{localize "abfalter.path"}} </span> <input type="text" name="system.path" value="{{system.path}}" /> </label>
+            <label class="itemSimpleLabel"> <span> {{localize "abfalter.level"}} </span> <input type="number" name="system.level" value="{{system.level}}" /> </label>
+        </div>
+        <div class="csSelect itemSimpleLabel abfDivFormat">
             <label>
                 <span> {{localize "abfalter.action"}} </span>
                 <select name="system.action">
@@ -11,7 +13,7 @@
                 </select>
             </label>
         </div>
-        <div class="csSelect itemSimpleLabel">
+        <div class="csSelect itemSimpleLabel abfDivFormat">
             <label>
                 <span> {{localize "abfalter.pproj"}} </span>
                 <select name="system.projection">
@@ -19,7 +21,7 @@
                 </select>
             </label>
         </div>
-        <div class="csSelect itemSimpleLabel">
+        <div class="csSelect itemSimpleLabel abfDivFormat">
             <label>
                 <span> {{localize "abfalter.type"}} </span>
                 <select name="system.type">
@@ -27,7 +29,7 @@
                 </select>
             </label>
         </div>
-        <div class="csSelect itemSimpleLabel">
+        <div class="csSelect itemSimpleLabel abfDivFormat">
             <label>
                 <span> {{localize "abfalter.maintType"}} </span>
                 <select name="system.maintType">
@@ -35,7 +37,7 @@
                 </select>
             </label>
         </div>
-        <div class="csSelect itemSimpleLabel">
+        <div class="csSelect itemSimpleLabel abfDivFormat">
             <label>
                 <span> {{localize "abfalter.bought"}} </span>
                 <select name="system.bought">
@@ -43,60 +45,172 @@
                 </select>
             </label>
         </div>
-        <label class="itemSimpleLabel"> <span> {{localize "abfalter.cost"}} </span> <input type="number" name="system.cost" value="{{system.cost}}" /> </label>
-    </fieldset>
-
-    <fieldset class="spellContentCont">
-        <legend> Spell Content </legend>
-        <div>
-            <span> {{localize "abfalter.rank"}} </span>
-            <span> {{localize "abfalter.req"}} </span>
-            <span> {{localize "abfalter.zeon"}} </span>
-            <span> {{localize "abfalter.maint"}} </span>
-        </div>
-
-        <div>
-            <span> {{localize "abfalter.basic"}} </span>
-            <input type="number" name="system.basic.intReq" value="{{system.basic.intReq}}" />
-            <input type="number" name="system.basic.zeonCost" value="{{system.basic.zeonCost}}" />
-            <input type="number" name="system.basic.maint" value="{{system.basic.maint}}" />
-        </div>
-        <div style="display: grid;">
-            <textarea class="textarea-auto-resize" rows="5" name="system.basic.rollDesc" style="grid-area: 1 / 1 / 2/ 2;">{{system.basic.rollDesc}}</textarea>
-            <div class="textarea-auto-resize-sibling" aria-hidden="true" style="visibility: hidden; grid-area: 1 / 1 / 2 / 2;">{{system.basic.rollDesc}}</div>
-        </div>
-
-        <div>
-            <span> {{localize "abfalter.intermidiate"}} </span>
-            <input type="number" name="system.intermediate.intReq" value="{{system.intermediate.intReq}}" />
-            <input type="number" name="system.intermediate.zeonCost" value="{{system.intermediate.zeonCost}}" />
-            <input type="number" name="system.intermediate.maint" value="{{system.intermediate.maint}}" />
-        </div>
-        <div style="display: grid;">
-            <textarea class="textarea-auto-resize" rows="5" name="system.intermediate.rollDesc" style="grid-area: 1 / 1 / 2/ 2;">{{system.intermediate.rollDesc}}</textarea>
-            <div class="textarea-auto-resize-sibling" aria-hidden="true" style="visibility: hidden; grid-area: 1 / 1 / 2 / 2;">{{system.intermediate.rollDesc}}</div>
-        </div>
-
-        <div>
-            <span> {{localize "abfalter.advanced"}} </span>
-            <input type="number" name="system.advanced.intReq" value="{{system.advanced.intReq}}" />
-            <input type="number" name="system.advanced.zeonCost" value="{{system.advanced.zeonCost}}" />
-            <input type="number" name="system.advanced.maint" value="{{system.advanced.maint}}" />
-        </div>
-        <div style="display: grid;">
-            <textarea class="textarea-auto-resize" rows="5" name="system.advanced.rollDesc" style="grid-area: 1 / 1 / 2/ 2;">{{system.advanced.rollDesc}}</textarea>
-            <div class="textarea-auto-resize-sibling" aria-hidden="true" style="visibility: hidden; grid-area: 1 / 1 / 2 / 2;">{{system.advanced.rollDesc}}</div>
-        </div>
-
-        <div>
-            <span> {{localize "abfalter.arcane"}} </span>
-            <input type="number" name="system.arcane.intReq" value="{{system.arcane.intReq}}" />
-            <input type="number" name="system.arcane.zeonCost" value="{{system.arcane.zeonCost}}" />
-            <input type="number" name="system.arcane.maint" value="{{system.arcane.maint}}" />
-        </div>
-        <div style="display: grid;">
-            <textarea class="textarea-auto-resize" rows="5" name="system.arcane.rollDesc" style="grid-area: 1 / 1 / 2/ 2;">{{system.arcane.rollDesc}}</textarea>
-            <div class="textarea-auto-resize-sibling" aria-hidden="true" style="visibility: hidden; grid-area: 1 / 1 / 2 / 2;">{{system.arcane.rollDesc}}</div>
+        <div class="abfDivFormat">
+            <label class="itemSimpleLabel"> <span> {{localize "abfalter.cost"}} </span> <input type="number" name="system.cost" value="{{system.cost}}" /> </label>
         </div>
     </fieldset>
+
+    <fieldset>
+        <legend> {{ localize "abfalter.programmaticDetails" }} </legend>
+        <div class="csSelect itemSimpleLabel abfDivFormat">
+            <label>
+                <span> {{localize "abfalter.rollType"}} </span>
+                <select name="system.rollType">
+                    {{selectOptions spellRollTypeObjList selected=system.rollType localize=true}}
+                </select>
+            </label>
+        </div>
+        <div class="abfDivFormat"> 
+            <span class="psyTypeInfo">{{localize "abfalter.spellRollInfo"}}</span>
+
+            {{#ifIn system.rollType "attack effect"}}
+            <label class="itemSimpleLabel">
+                <span> {{localize "abfalter.isFired"}} </span>
+                <button type="button" data-action="toggleValue" class="{{#if system.isFired}}kiBought{{/if}}"
+                    data-label="system.isFired" data-ability="{{system.isFired}}">
+                    {{#if system.isFired}}
+                    <span> {{localize "abfalter.fired"}} </span>
+                    {{else}}
+                    <span> {{localize "abfalter.no"}} </span>
+                    {{/if}} 
+                </button>
+            </label>
+            <label class="itemSimpleLabel">
+                <span> {{localize "abfalter.isInvisible"}} </span>
+                <button type="button" data-action="toggleValue" class="{{#if system.isInvisible}}kiBought{{/if}}"
+                    data-label="system.isInvisible" data-ability="{{system.isInvisible}}">
+                    {{#if system.isInvisible}}
+                    <span> {{localize "abfalter.invisible"}} </span>
+                    {{else}}
+                    <span> {{localize "abfalter.visible"}} </span>
+                    {{/if}} 
+                </button>
+            </label>
+            {{/ifIn}}
+            {{#ifIn system.rollType "effect"}}
+                <label class="itemSimpleLabel">
+                    <span> {{localize "abfalter.effectUseProj"}} </span>
+                    <button type="button" data-action="toggleValue" class="{{#if system.effectUseProj}}kiBought{{/if}}"
+                        data-label="system.effectUseProj" data-ability="{{system.effectUseProj}}">
+                        {{#if system.effectUseProj}}
+                        <span> {{localize "abfalter.yes"}} </span>
+                        {{else}}
+                        <span> {{localize "abfalter.no"}} </span>
+                        {{/if}}
+                    </button>
+                </label>
+                <label class="itemSimpleLabel">
+                    <span> {{localize "abfalter.effectUseAT"}} </span>
+                    <button type="button" data-action="toggleValue" class="{{#if system.effectUseAT}}kiBought{{/if}}"
+                        data-label="system.effectUseAT" data-ability="{{system.effectUseAT}}">
+                        {{#if system.effectUseAT}}
+                        <span> {{localize "abfalter.yes"}} </span>
+                        {{else}}
+                        <span> {{localize "abfalter.no"}} </span>
+                        {{/if}} 
+                    </button>
+                </label>
+            {{/ifIn}}
+        </div>
+
+        {{#ifIn system.rollType "effect"}}
+        {{#if system.effectUseAT}}
+        <div class="csSelect itemSimpleLabel abfDivFormat">
+            <label>
+                <span> {{localize "abfalter.effectWhichAT"}} </span>
+                <select name="system.effectWhichAT">
+                    {{selectOptions atTypeObjList selected=system.effectWhichAT localize=true}}
+                </select>
+            </label>
+        </div>
+        {{/if}}
+        {{/ifIn}}
+
+        {{#if spellOptions.length}}
+        <div class="abfDivFormat">
+            {{#each spellOptions as |field|}}
+            <label class="itemSimpleLabel"><span>{{field.label}}</span>
+                {{#if field.select}}<select name="{{field.path}}">{{selectOptions field.choices selected=field.value}}</select>
+                {{else}}
+                <button type="button" data-action="toggleValue" class="{{#if field.value}}kiBought{{/if}}"
+                    data-label="{{field.path}}" data-ability="{{field.value}}">
+                    {{#if field.value}}
+                    <span> {{localize "abfalter.yes"}} </span>
+                    {{else}}
+                    <span> {{localize "abfalter.no"}} </span>
+                    {{/if}} 
+                </button>
+                {{/if}}
+            </label>
+            {{/each}}
+        </div>
+        {{/if}}
+    </fieldset>
+
+
+
+
+
+    {{#each spellGrades as |entry|}}
+    <fieldset>
+        <legend>{{localize entry.label}} {{localize "abfalter.details"}}</legend>
+        <div class="psyItemEachMatrix">
+            <div class="psyItemDetHeader abfDivFormat">
+                <span>{{localize entry.label}}</span>
+                <a data-action="itemToggleEachValue" data-path="system.{{entry.key}}.expand" data-value="{{entry.grade.expand}}">
+                    <i class="{{#if entry.grade.expand}}fas fa-caret-up{{else}}fas fa-caret-down{{/if}}"></i>
+                </a>
+            </div>
+            {{#if entry.grade.expand}}
+            <div class="abfDivFormat">
+                <label class="itemSimpleLabel"><span>{{localize "abfalter.req"}}</span><input type="number" name="system.{{entry.key}}.intReq" value="{{entry.grade.intReq}}" /></label>
+                <label class="itemSimpleLabel"><span>{{localize "abfalter.zeon"}}</span><input type="number" name="system.{{entry.key}}.zeonCost" value="{{entry.grade.zeonCost}}" /></label>
+                <label class="itemSimpleLabel"><span>{{localize "abfalter.maint"}}</span><input type="number" name="system.{{entry.key}}.maint" value="{{entry.grade.maint}}" /></label>
+            </div>
+            <div class="psyItemDescContainer">
+                <span class="psyItemDescHeader">{{localize "abfalter.description"}}</span>
+                <div style="display: grid;">
+                    <textarea class="textarea-auto-resize" rows="5" name="system.{{entry.key}}.rollDesc" style="grid-area: 1 / 1 / 2 / 2;">{{entry.grade.rollDesc}}</textarea>
+                    <div class="textarea-auto-resize-sibling" aria-hidden="true" style="visibility: hidden; grid-area: 1 / 1 / 2 / 2;">{{entry.grade.rollDesc}}</div>
+                </div>
+            </div>
+            {{#if entry.mechanics.enabled}}
+            <fieldset>
+                <legend>{{entry.mechanics.typeLabel}}</legend>
+                <div class="abfDivFormat">
+                    {{#each entry.mechanics.coreFields as |field|}}
+                    <label class="itemDoubleInputLabel">
+                        <span>{{field.label}}</span>
+                        <input type="number" name="{{field.path}}" value="{{field.value}}" />
+                        <span>|</span>
+                        <span>{{field.final}}</span>
+                    </label>
+                    {{/each}}
+                    {{#if entry.mechanics.flags.length}}
+                    <label class="itemSimpleLabel">
+                        <span>{{localize entry.mechanics.flagLabel}}</span>
+                    </label>
+                    <div class="{{#ifEquals entry.mechanics.type "attack"}}psyItemDmgTypes{{else}}psyItemResTypes{{/ifEquals}}">
+                        {{#each entry.mechanics.flags as |field|}}
+                        <button type="button" data-action="itemToggleEachValue" data-path="{{field.path}}" data-value="{{field.value}}" class="{{#if field.value}}kiBought{{/if}}">
+                            <span>{{localize field.label}}</span>
+                        </button>
+                        {{/each}}
+                    </div>
+                    {{/if}}
+                    {{#each entry.mechanics.numbers as |field|}}
+                    <label class="itemSimpleLabel">
+                        <span>{{field.label}}</span>
+                        <input type="number" step="any" name="{{field.path}}" value="{{field.value}}" />
+                    </label>
+                    {{/each}}
+                </div>
+            </fieldset>
+            {{/if}}
+            {{else}}
+            <div class="psyItemEachCollapsed" style="white-space: pre-wrap;">{{entry.grade.rollDesc}}</div>
+            {{/if}}
+        </div>
+    </fieldset>
+    {{/each}}
 </section>

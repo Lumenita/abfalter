@@ -1,97 +1,49 @@
-{{> "systems/abfalter/templates/dialogues/partials/customChatHeader.hbs"}}
-
-<div class="baseAbfalterV2 defaultRollMsg itemChat">
-    <div class="chatItemContent">
-        <div class="chatItemHeader">
-            <img src="{{matrixDetails.img}}"/>
-            <div>
-                <span> {{matrixDetails.name}} </span>
-                <div> {{matrixDetails.tag}} </div>
-            </div>
-            <a class="descToggle" data-value="{{descToggle}}">
-                <i class="fas fa-chevron-right fa-fw"></i>
-            </a>
-        </div>
-
-        <div class="itemDescription {{#if descToggle}}ItemDescOpen{{/if}}">
-            {{{matrixDetails.desc}}}
-        </div>
-    </div>
-
-    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs"}}
-
-    {{#each rollData as |roll i|}}
-    <label class="explodeButtons">
-        {{#if roll.explode}}
-        <button class="potentialContinuationRoll" data-roll-type="open"> {{localize "abfalter.dialogs.openRoll"}} </button>
-        {{/if}}
-        {{#if roll.fumble}}
-        <button class="potentialContinuationRoll" data-roll-type="fumble"> {{localize "abfalter.dialogs.fumbleSeverity2"}} </button>
-        {{/if}}
-    </label>
-    {{/each}}
-
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.rollCard.matrix" icon="fa-brain" tone="rcMagic"}}
+    {{#> "systems/abfalter/templates/dialogues/partials/rollPower.hbs" power=matrixDetails view=basicInfo.view}}
+        {{{matrixDetails.desc}}}
+    {{/"systems/abfalter/templates/dialogues/partials/rollPower.hbs"}}
+    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs" series=(abfRollSeries rollData) view=basicInfo.view continuation="potentialContinuationRoll"}}
     {{#if matrixDetails.resolved}}
-    {{#if matrixResolution.failed}}
-    <div class="matrixFailure">
-        <h6>{{localize "abfalter.failure"}}</h6>
-        <div>{{localize "abfalter.psyFailLevel"}}: {{matrixResolution.failureLevel}}</div>
-        <div>{{localize "abfalter.fatigue"}}: {{matrixResolution.fatigue}}</div>
-    </div>
-    {{else}}
-    {{#if matrixResolution.chosen}}
-    <div class="matrixSuccess">
-        <h6> 
-            {{matrixResolution.chosenTitle}}
-            <a class="descToggle2" data-value="{{descToggle2}}">
-                <i class="fas fa-chevron-down fa-fw"></i>
-            </a>
-        </h6>
-        <div class="mastrixSuccessDesc"> 
-            <div class="itemDescription2 {{#if descToggle2}}ItemDescClose{{/if}}">
-                {{{matrixResolution.chosenDesc}}} 
-            </div>
+    <div class="rcInfo {{#if basicInfo.view.hideResult}}gm-only abfPrivate{{/if}}">
+        {{#if matrixResolution.failed}}
+        <strong class="rcBad">{{localize "abfalter.failure"}}</strong>
+        <div class="rcPair">
+            <span>{{localize "abfalter.psyFailLevel"}}: {{matrixResolution.failureLevel}}</span>
+            <span>{{localize "abfalter.fatigue"}}: {{matrixResolution.fatigue}}</span>
         </div>
-
+        {{else}}
+        {{#if matrixResolution.chosen}}
+        <details class="rcDetails" {{#unless descToggle2}}open{{/unless}}>
+            <summary>{{matrixResolution.chosenTitle}}</summary>
+            <div class="rcRich">{{{matrixResolution.chosenDesc}}}</div>
+        </details>
         {{#ifEquals matrixDetails.type "shield"}}
-        <div> {{localize (concat "abfalter." matrixDetails.type)}} {{localize "abfalter.info"}} </div>
-        <div> {{matrixResolution.shieldInfo}} </div>
+        <div>{{matrixResolution.shieldInfo}}</div>
+        {{#if matrixResolution.shieldCreated}}<div>{{localize "abfalter.supernaturalShield.created"}}</div>{{/if}}
+        {{#if matrixResolution.maintenanceCreated}}<div>{{localize "abfalter.supernaturalShield.matrixMaintenanceCreated"}}</div>{{/if}}
         {{/ifEquals}}
-
         {{#ifEquals matrixDetails.type "attack"}}
-        <div> {{localize (concat "abfalter." matrixDetails.type)}} {{localize "abfalter.info"}} </div>
-        <div> {{matrixResolution.attackInfo}} </div>
+        <div>{{matrixResolution.attackInfo}}</div>
         {{#unless matrixResolution.rollFinished}}
-        <button type="button" class="attackMatrixTargets matrixButton">
-            {{localize "abfalter.selectTargets"}}
-        </button>
+        <button type="button" class="attackMatrixTargets">{{localize "abfalter.selectTargets"}}</button>
         {{/unless}}
         {{/ifEquals}}
-
         {{#ifEquals matrixDetails.type "effect"}}
-        <div> {{localize (concat "abfalter." matrixDetails.type)}} {{localize "abfalter.info"}} </div>
-        <div> {{matrixResolution.resInfo}} </div>
+        <div>{{matrixResolution.resInfo}}</div>
         {{#unless matrixResolution.rollFinished}}
-        <button type="button" class="effectMatrixTargets matrixButton {{#if matrixResolution.rollFinished}}hidden{{/if}}">
-            {{localize "abfalter.selectTargets"}}
-        </button>
+        <button type="button" class="effectMatrixTargets">{{localize "abfalter.selectTargets"}}</button>
         {{/unless}}
         {{/ifEquals}}
-    </div>
-    {{else}}
-    <div class="matrixEffectChoices">
+        {{else}}
         {{#each matrixResolution.availableEffects as |effect|}}
-        <div class="chatCustomRoll chatCustomTitleContainer">
-            <button type="button" class="selectMatrixEffect" data-effect-key="{{effect.key}}">
-                {{localize (concat "abfalter." effect.title)}} ({{effect.titleNum}})
-            </button>
-            <div class="chatCustomTitle">
-                {{{effect.description}}}
-            </div>
+        <div class="rcHover">
+            <button type="button" class="selectMatrixEffect" data-effect-key="{{effect.key}}">{{localize (concat "abfalter." effect.title)}} ({{effect.titleNum}})</button>
+            <div class="rcTip">{{{effect.description}}}</div>
         </div>
         {{/each}}
+        {{/if}}
+        {{/if}}
     </div>
     {{/if}}
-    {{/if}}
-    {{/if}}
-</div>
+</article>

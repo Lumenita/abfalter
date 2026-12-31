@@ -1,0 +1,13 @@
+<div class="rcHeader">
+    {{#if basicInfo.portrait}}
+    <img class="rcPortrait {{#if view.hidePicture}}gm-only abfPrivate{{/if}}" src="{{basicInfo.portrait}}" alt="">
+    {{/if}}
+    <div class="rcIdentity">
+        <strong class="rcName">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=basicInfo.name hidden=view.hideName placeholder=(localize "abfalter.unknown")}}</strong>
+        <div class="rcSub rcByline">{{basicInfo.userName}}</div>
+    </div>
+    <div class="rcMeta">
+        <span class="abfResolutionTime"></span>
+        <span class="rcTag {{tone}}"><i class="fa-solid {{icon}}"></i>{{localize badge}}</span>
+    </div>
+</div>

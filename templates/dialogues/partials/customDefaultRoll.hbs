@@ -1,15 +1,37 @@
-    <div class="defaultDefRoll">
-        {{#each rollData as |roll i|}}
-        <div class="chatCustomRoll chatCustomTitleContainer">
-            <span> {{roll.label}}</span>
-            <span class="{{roll.color}}"> {{roll.total}} </span>
-            <div class="chatCustomTitle">{{roll.formula}}</div>
+{{> "systems/abfalter/templates/dialogues/partials/rollResult.hbs" label=series.first.label total=series.last.total formula=series.first.formula color=series.color}}
+{{#if attackDetails}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollStats.hbs" damage=attackDetails.dmg damageType=attackDetails.dmgType pen=attackDetails.atPen}}
+    {{#if attackDetails.target}}
+    {{#ifNotEquals attackDetails.target "none"}}
+    <div class="rcSub {{#if view.hideTarget}}gm-only abfPrivate{{/if}}">{{localize "abfalter.targetAim"}}: {{localize (concat "abfalter." attackDetails.target)}}</div>
+    {{/ifNotEquals}}
+    {{/if}}
+{{/if}}
+{{#if series.steps.length}}
+<div class="rcHistory {{#if view.hideOutcome}}gm-only abfPrivate{{/if}}">
+    {{#each series.steps as |step|}}
+    <div class="rcStep rcHover">
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=step.previous hidden=../view.hideTotal}}</b>
+        <i class="fa-solid fa-arrow-right"></i>
+        <span>{{step.label}}</span>
+        <b class="{{#if step.showSeverity}}rcBad{{else}}rcGood{{/if}} {{#if ../view.hideTotal}}gm-only abfPrivate{{/if}}">{{step.change}}</b>
+        <i class="fa-solid fa-arrow-right"></i>
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=step.total hidden=../view.hideTotal}}</b>
+        <div class="rcTip {{#if ../view.hideFormula}}gm-only{{/if}}">
+            {{#if @first}}{{> "systems/abfalter/templates/dialogues/partials/rollFormula.hbs" formula=../series.first.formula hidden=../view.hideFormula}}{{/if}}
+            {{> "systems/abfalter/templates/dialogues/partials/rollFormula.hbs" formula=step.formula hidden=../view.hideFormula}}
         </div>
-        {{#if roll.showSeverity}}
-        <div class="defaultDefFumble" title="{{rollResult.result}}">
-            <span> {{localize "abfalter.dialogs.fumbleSeverity"}} </span>
-            <span class="fumbleRoll"> -{{roll.fumbleS}} </span>
-        </div>
-        {{/if}}
-        {{/each}}
     </div>
+    {{#if step.showSeverity}}
+    <div class="rcPair rcBad"><span>{{localize "abfalter.dialogs.fumbleSeverity"}}</span>
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=step.fumbleS hidden=../view.hideTotal}}</b></div>
+    {{/if}}
+    {{/each}}
+</div>
+{{/if}}
+{{#if series.last.explode}}
+<button type="button" class="{{continuation}} rcOpen {{#if view.hideOutcome}}gm-only{{/if}}" data-roll-type="open" data-actor-id="{{actor._id}}"><i class="fa-solid fa-dice-d20"></i>{{localize "abfalter.dialogs.openRoll"}}</button>
+{{/if}}
+{{#if series.last.fumble}}
+<button type="button" class="{{continuation}} rcFumble {{#if view.hideOutcome}}gm-only{{/if}}" data-roll-type="fumble" data-actor-id="{{actor._id}}"><i class="fa-solid fa-dice-d20"></i>{{localize "abfalter.dialogs.fumbleSeverity2"}}</button>
+{{/if}}

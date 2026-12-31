@@ -243,7 +243,21 @@ export default class abfalterEffectConfig extends foundry.applications.sheets.Ac
             { key: 'system.summoning.summon.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.summoning') + ': ' + game.i18n.localize('abfalter.summon') },
             { key: 'system.summoning.control.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.summoning') + ': ' + game.i18n.localize('abfalter.control') },
             { key: 'system.summoning.bind.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.summoning') + ': ' + game.i18n.localize('abfalter.bind') },
-            { key: 'system.summoning.banish.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.summoning') + ': ' + game.i18n.localize('abfalter.banish') }
+            { key: 'system.summoning.banish.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.summoning') + ': ' + game.i18n.localize('abfalter.banish') },
+            { divider: true, label: "───── Spell Combat ─────"},
+            { key: 'system.magicSettings.spellDmgIncBonus', label: game.i18n.localize('abfalter.spellDmgInc') },
+            { key: 'system.magicSettings.spellDmgMultipleBonus', label: game.i18n.localize('abfalter.spellDmgMultiple') },
+            { key: 'system.magicSettings.spellPenIncBonus', label: game.i18n.localize('abfalter.spellPenInc') },
+            { key: 'system.magicSettings.spellProjIncBonus', label: game.i18n.localize('abfalter.spellProjInc') },
+            { key: 'system.magicSettings.spellResCheckIncBonus', label: game.i18n.localize('abfalter.spellResCheckInc') },
+            { key: 'system.magicSettings.spellShieldIncBonus', label: game.i18n.localize('abfalter.spellShieldInc') },
+            { key: 'system.magicSettings.spellShieldMultBonus', label: game.i18n.localize('abfalter.spellShieldMult') },
+            { key: 'system.magicSettings.spellHealIncBonus', label: game.i18n.localize('abfalter.spellHealInc') },
+            { key: 'system.magicSettings.spellHealMultBonus', label: game.i18n.localize('abfalter.spellHealMult') },
+            { key: 'system.magicSettings.spellDmgIncBasicBonus', label: game.i18n.localize('abfalter.spellDmgIncBasic') },
+            { key: 'system.magicSettings.spellDmgIncIntermediateBonus', label: game.i18n.localize('abfalter.spellDmgIncIntermediate') },
+            { key: 'system.magicSettings.spellDmgIncAdvancedBonus', label: game.i18n.localize('abfalter.spellDmgIncAdvanced') },
+            { key: 'system.magicSettings.spellDmgIncArcaneBonus', label: game.i18n.localize('abfalter.spellDmgIncArcane') },
             ],
             Psychic: [
             { key: 'system.ppoint.bonus', label: game.i18n.localize('abfalter.activeEffectChanges.pp') },
@@ -311,6 +325,20 @@ const AE_PHASE = {
 
 
 const CHANGE_DEFAULTS = {
+    "system.magicSettings.spellDmgIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellDmgMultipleBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellPenIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellProjIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellResCheckIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellShieldIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellShieldMultBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellHealIncBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellHealMultBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellDmgIncBasicBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellDmgIncIntermediateBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellDmgIncAdvancedBonus": { phase: AE_PHASE.INITIAL },
+    "system.magicSettings.spellDmgIncArcaneBonus": { phase: AE_PHASE.INITIAL },
+
     // General
     "system.aamField.final": { phase: AE_PHASE.INITIAL },
     "system.initiative.bonus": { phase: AE_PHASE.INITIAL },

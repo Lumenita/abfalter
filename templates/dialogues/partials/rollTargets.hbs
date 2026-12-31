@@ -1,0 +1,20 @@
+{{#if targetList.length}}
+<div class="rcDivider">
+    <span>{{localize "abfalter.targets"}} · {{targetList.length}}</span>
+    {{#if defendLocked}}
+    <span class="rcHint">{{localize "abfalter.rollCard.pending"}}</span>
+    {{else}}
+    <span class="rcHint rcGood">{{localize "abfalter.rollCard.ready"}}</span>
+    {{/if}}
+</div>
+{{#each targetList}}
+<div class="rcTarget" data-token-id="{{tokenId}}">
+    {{#if img}}<img class="rcPortrait {{#if view.hidePicture}}gm-only abfPrivate{{/if}}" src="{{img}}" alt="">{{/if}}
+    <span class="rcIdentity">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=name hidden=view.hideName placeholder=(localize "abfalter.unknown")}}</span>
+    <button type="button" class="abfDefendButton" data-token-id="{{tokenId}}" data-actor-id="{{actorId}}"
+        data-locked-by-roll="{{#if ../defendLocked}}true{{else}}false{{/if}}" {{#if ../defendLocked}}disabled{{/if}}>
+        {{#if ../defendLocked}}<i class="fa-solid fa-lock"></i>{{/if}}{{localize "abfalter.defend"}}
+    </button>
+</div>
+{{/each}}
+{{/if}}

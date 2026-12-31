@@ -1,0 +1,87 @@
+<div class="immunityEditor armory">
+    <div class="immunityList">
+        {{#each rules}}
+        <section class="armory-item" data-index="{{index}}">
+            <div class="armoryItemContainer abfDivFormat">
+                <span class="immunityDragHandle" draggable="true" title="{{localize 'abfalter.immunity.drag'}}" aria-label="{{localize 'abfalter.immunity.drag'}}">
+                    <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+                </span>
+                <img class="armoryItemImg" src="{{image}}" draggable="false" alt=""/>
+                <div class="armoryItemMain" data-action="expandImmunity">
+                    <div class="armoryItemNames">
+                        {{#if displayName}}
+                        <span class="{{#if active}}equipped{{/if}}">{{displayName}}</span>
+                        <span>{{typeLabel}} · <strong class="immunityStrength">{{strengthLabel}}</strong>{{#if linked}} · {{sourceLabel}}{{/if}}</span>
+                        {{else}}
+                        <span class="{{#if active}}equipped{{/if}}">{{typeLabel}} · <strong class="immunityStrength">{{strengthLabel}}</strong></span>
+                        <span>{{sourceLabel}}</span>
+                        {{/if}}
+                        <span>{{limitLabel}}</span>
+                    </div>
+                </div>
+                <div class="armoryItemControls">
+                    <button type="button" data-action="toggleImmunity" class="{{#if active}}kiBought{{/if}}"
+                            aria-pressed="{{active}}" {{#if linked}}disabled{{/if}}>
+                        {{#if linked}}<i class="fa-solid fa-link"></i>{{/if}}
+                        {{#if active}}{{localize "abfalter.active"}}{{else}}{{localize "abfalter.inactive"}}{{/if}}
+                    </button>
+                    <button type="button" data-action="expandImmunity" aria-expanded="{{expanded}}"
+                            title="{{#if expanded}}{{localize 'abfalter.immunity.collapse'}}{{else}}{{localize 'abfalter.expand'}}{{/if}}">
+                        <i class="fa-solid {{#if expanded}}fa-compress{{else}}fa-expand{{/if}}"></i>
+                    </button>
+                    <button type="button" data-action="deleteImmunity" aria-label="{{localize 'abfalter.immunity.remove'}}" title="{{localize 'abfalter.immunity.remove'}}">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            {{#if expanded}}
+            <div class="immunityFields abfDivFormat">
+                <label>
+                    <span>{{localize "abfalter.immunity.name"}}</span>
+                    <input type="text" id="immunity-name-{{index}}" data-field="name" value="{{name}}" autocomplete="off"/>
+                </label>
+                <div class="immunitySource">
+                    <label>
+                        <span>{{localize "abfalter.immunity.group"}}</span>
+                        <select data-field="group">{{selectOptions groups selected=group}}</select>
+                    </label>
+                    {{#if sources}}
+                    <label>
+                        <span>{{localize "abfalter.immunity.source"}}</span>
+                        <select data-field="sourceId">{{selectOptions sources selected=sourceId}}</select>
+                    </label>
+                    {{/if}}
+                </div>
+                <div class="immunityProtection">
+                    <label>
+                        <span>{{localize "abfalter.immunity.type"}}</span>
+                        <select data-field="type">{{selectOptions ../types selected=type}}</select>
+                    </label>
+                    <label>
+                        <span>{{localize "abfalter.immunity.strength"}}</span>
+                        <select data-field="strength">{{selectOptions strengths selected=strength}}</select>
+                    </label>
+                    {{#if numeric}}
+                    <input type="number" id="immunity-value-{{index}}" data-field="value" min="0" step="1" required value="{{value}}" aria-label="{{localize 'abfalter.immunity.amount'}}"/>
+                    {{/if}}
+                </div>
+                <div class="immunityLimit">
+                    <label>
+                        <span>{{localize "abfalter.immunity.condition"}}</span>
+                        <select data-field="condition">{{selectOptions ../conditions selected=condition}}</select>
+                    </label>
+                    {{#if thresholds}}
+                    <select data-field="threshold" aria-label="{{localize 'abfalter.immunity.threshold'}}">{{selectOptions thresholds selected=threshold}}</select>
+                    {{/if}}
+                </div>
+            </div>
+            {{/if}}
+        </section>
+        {{else}}
+        <p>{{localize "abfalter.immunity.empty"}}</p>
+        {{/each}}
+    </div>
+    <footer>
+        <button type="button" data-action="addImmunity"><i class="fa-solid fa-plus"></i> {{localize "abfalter.immunity.add"}}</button>
+    </footer>
+</div>

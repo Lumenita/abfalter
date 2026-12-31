@@ -1,3 +1,5 @@
+import { supernaturalShieldSourceTypes, shieldMaintenanceChoices } from "../utilities/supernatural-shield.js";
+import { spellGrades, spellMechanicEditor } from "../utilities/spell-system.js";
 import { ammoMode, loadedCount, loadWeaponAmmo, unloadWeaponAmmo, sortedProfileIds, profileSortUpdate } from "../utilities/weapon-system.js";
 import { genericDialogs } from "../dialogs.js";
 import { abfalterSettingsKeys } from "../utilities/abfalterSettings.js";
@@ -82,6 +84,7 @@ export default class abfalterItemSheet extends foundry.applications.api.Handleba
             case "arsMagnus":
                 parts.effects = effects;
                 break;
+            case "supernaturalShield":
             case "secondary":
             case "spell":
             case "ammo":
@@ -153,6 +156,7 @@ export default class abfalterItemSheet extends foundry.applications.api.Handleba
             case "arsMagnus":
                 delete tabs.details;
                 break;
+            case "supernaturalShield":
             case "secondary":
             case "spell":
             case "ammo":
@@ -225,6 +229,20 @@ export default class abfalterItemSheet extends foundry.applications.api.Handleba
         context.effects = this.prepareActiveEffectCategories();
 
         switch (this.item.type) {
+            case "supernaturalShield": {
+                context.shieldSourceTypes = supernaturalShieldSourceTypes;
+                const choices = shieldMaintenanceChoices(this.item.actor, this.item);
+                const options = {"": game.i18n.localize("abfalter.supernaturalShield.noMaintenance")};
+                for (const item of choices) {
+                    const status = game.i18n.localize(item.system.equipped ? "abfalter.supernaturalShield.active" : "abfalter.supernaturalShield.inactive");
+                    options[item.id] = `${item.name} (${status})`;
+                }
+                if (this.item.system.maintenanceId && !Object.hasOwn(options, this.item.system.maintenanceId)) {
+                    options[this.item.system.maintenanceId] = game.i18n.localize("abfalter.supernaturalShield.unavailableMaintenance");
+                }
+                context.shieldMaintenanceOptions = options;
+                break;
+            }
             case "advantage": {
                 context.advObjList = CONFIG.abfalter.advDropdown;
                 break;
@@ -269,6 +287,12 @@ export default class abfalterItemSheet extends foundry.applications.api.Handleba
                 context.spellProjObjList = CONFIG.abfalter.spellProjDropdown;
                 context.spellMaintTypeObjList = CONFIG.abfalter.spellMaintTypeDropdown;
                 context.spellBoughtObjList = CONFIG.abfalter.spellBoughtDropdown;
+                context.spellRollTypeObjList = { ...CONFIG.abfalter.psyTypeDropdown, healing: "abfalter.healing" };
+                context.atTypeObjList = CONFIG.abfalter.damageTypeDropdown;
+                context.eleImmunityObjList = CONFIG.abfalter.eleImmunityDropdown;
+                const editor = spellMechanicEditor(this.item.system);
+                context.spellOptions = editor.options;
+                context.spellGrades = spellGrades.map((key, index) => ({ key, number: index + 1, label: CONFIG.abfalter.spellMaintLevelDropdown[key], grade: this.item.system[key], mechanics: editor.grades[index] }));
                 break;
             }
             case "zeonMaint": {

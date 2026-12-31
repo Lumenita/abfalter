@@ -1,3 +1,6 @@
+import { supernaturalShieldSourceTypes } from "../utilities/supernatural-shield.js";
+import { ImmunityManager } from "./immunity-manager.js";
+import { immunityActive } from "../utilities/immunities.js";
 import * as diceFunctions from "../diceroller.js";
 import { metaMagicSheet } from "../helpers/metaMagicSheet.js";
 import * as actorFunctions from "../helpers/actorFunctions.js";
@@ -56,6 +59,7 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
             subItemToChat: this.#subItemToChat,                 // As above from within an item in the actor sheet, can prob merge
             
             createItem: this.#createNewItem,
+            shieldAction: this.#shieldAction,
             armoryAddItem: this.#armoryAddItem,
             increase: this.#increaseQuantity,                   // Armory Items quantity
             decrease: this.#decreaseQuantity,                   // Armory Items quantity
@@ -221,15 +225,22 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
                 context.enrichedBio = await foundry.applications.ux.TextEditor.implementation.enrichHTML(this.actor.system.info.bio);
                 break;
             case "settings":
+                context.activeImmunities = this.actor.system.immunities.filter(rule => immunityActive(this.actor, rule)).length;
                 context.InnatePowerObjList = CONFIG.abfalter.innatePowerSettingDropdown;
                 context.openRollLimitsList = CONFIG.abfalter.openRollLimitsDropdown;
                 context.rollSpeakerTypeList = CONFIG.abfalter.rollSpeakerTypeDropdown;
-                context.kiAccuTypeList = CONFIG.abfalter.kiAccuTypeDropdown;
+                context.accumulationTypeList = CONFIG.abfalter.kiAccuTypeDropdown;
                 context.kiRecoveryList = CONFIG.abfalter.kiRecoveryDropdown;
                 break;
         }
 
         return context;
+    }
+
+    get favoriteShield() {
+        const id = this.actor.getFlag("abfalter", "favoriteShieldId");
+        const item = id && this.actor.items.get(id);
+        return item?.type === "supernaturalShield" ? item : null;
     }
 
     async _prepareContext(options) {
@@ -245,12 +256,17 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
             "currency", "proficiency", "discipline",
             "mentalPattern", "psychicMatrix", "maintPower", "kiSealCreature",
             "kiTechnique", "martialArt", "arsMagnus", "elan", "monsterPower", "ammo",
-            "zeonMaint", "backgroundInfo", "kiAbility"
+            "zeonMaint", "backgroundInfo", "kiAbility", "supernaturalShield"
         ];
         for (const type of itemTypes) {
             const items = this.actor.itemTypes[type]?.sort((a, b) => a.sort - b.sort) || [];
             context[`${type}s`] = items;
         }
+
+        context.shieldSourceTypes = supernaturalShieldSourceTypes;
+        context.favoriteShield = this.favoriteShield;
+        const lp = context.favoriteShield?.system.lp;
+        context.favoriteShieldRatio = lp?.max > 0 ? Math.min(1, Math.max(0, lp.value / lp.max)) : 0;
 
         // Prepare enriched descriptions to be seen on the actor itself
         const enrich = content => foundry.applications.ux.TextEditor.implementation.enrichHTML(content ?? "", { async: true });
@@ -300,6 +316,11 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
                 } 
             },
             weapon: {
+                fields: {
+                    description: "enrichedDesc"
+                }
+            },
+            supernaturalShield: {
                 fields: {
                     description: "enrichedDesc"
                 }
@@ -521,7 +542,8 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
                             item?.type != "mentalPattern" &&
                             item?.type != "maintPower" &&
                             item?.type != "currency" &&
-                            item?.type != "kiAbility";
+                            item?.type != "kiAbility" &&
+                            item?.type != "supernaturalShield";
                     return x;
                 },
                 onClick: async (event, element) => {
@@ -721,6 +743,9 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
             case "weaponDodge":
                 diceFunctions.defensiveDialogue({actor: this.actor, defLabel: dataset.label, value: dataset.value, weaponId: dataset.id});
                 break;
+            case "castSpells":
+                diceFunctions.castSpellDialogue({actor: this.actor});
+                break;
             case "castMatrix":
                 diceFunctions.potentialDialogue({actor: this.actor, mode: "matrix"});
                 break;
@@ -751,7 +776,7 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
         }
     }
 
-    static #createNewItem(ev) {
+    static async #createNewItem(ev) {
         ev.preventDefault();
         const type = ev.target.closest("a").dataset.type;
         const ability = ev.target.closest("a").dataset.ability || null;
@@ -783,6 +808,7 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
             "zeonMaint": game.i18n.localize("abfalter.newTurnMaint"),
             "backgroundInfo": game.i18n.localize("abfalter.newRace"),
             "kiAbility": game.i18n.localize("abfalter.newKiAbility"),
+            "supernaturalShield": game.i18n.localize("abfalter.supernaturalShield.new"),
             "default": game.i18n.localize("abfalter.newItem"),
         };
         const name = (types[type] || types["default"]);
@@ -821,7 +847,43 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
                 break;
         }
 
+        if (type === "supernaturalShield") {
+            if (!this.isEditable) return;
+            itemData.img = "icons/svg/shield.svg";
+            const created = await this.actor.createEmbeddedDocuments("Item", [itemData]);
+            created[0]?.sheet.render(true);
+            return created;
+        }
         return this.actor.createEmbeddedDocuments("Item", [itemData]);
+    }
+
+    static async #shieldAction(ev) {
+        ev.preventDefault();
+        if (!this.isEditable) return;
+        const target = ev.target.closest("[data-shield-action]");
+        const item = this.actor.items.get(target?.closest(".item")?.dataset.itemId);
+        if (item?.type !== "supernaturalShield") return;
+        switch (target.dataset.shieldAction) {
+            case "favorite":
+                if (this.favoriteShield?.id === item.id) {
+                    await this.actor.unsetFlag("abfalter", "favoriteShieldId");
+                } else {
+                    await this.actor.setFlag("abfalter", "favoriteShieldId", item.id);
+                }
+                break;
+            case "edit":
+                item.sheet.render(true);
+                break;
+            case "toggle":
+                if (!item.system.active && item.system.lp.value <= 0) return;
+                await item.update({ "system.active": !item.system.active });
+                break;
+            case "delete":
+                if (await genericDialogs.confirm(game.i18n.localize("abfalter.removeItem"), game.i18n.localize("abfalter.confirmRemPrompt"))) {
+                    await this.actor.deleteEmbeddedDocuments("Item", [item.id]);
+                }
+                break;
+        }
     }
 
     static #itemToChat(ev) {
@@ -844,13 +906,11 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
 
     static #magicAccuHalf(ev) {
         ev.preventDefault();
-        const value = ev.target.dataset.ability;
-        this.document.update({ "system.maccu.actual": Math.floor(this.document.system.maccu.actual + (value / 1)) });
+        return actorFunctions.zeonAccumulate(this.actor, "half");
     }
     static #magicAccuFull(ev) {
         ev.preventDefault();
-        const value = ev.target.dataset.ability;
-        this.document.update({ "system.maccu.actual": Math.floor(this.document.system.maccu.actual + (value / 1)) });
+        return actorFunctions.zeonAccumulate(this.actor, "full");
     }
     static #magicRegenFull(ev) {
         ev.preventDefault();
@@ -879,6 +939,11 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
         let app;
 
         switch (type) {
+            case "immunityManager":
+                if (!this.isEditable) return;
+                app = Object.values(this.actor.apps).find(window => window instanceof ImmunityManager)
+                    ?? new ImmunityManager({document: this.actor});
+                break;
             case "classManager":
                 app = new classManager({ document: this.actor });
                 break;
@@ -953,29 +1018,25 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
 
     static async #armoryAddItem(ev) {
         ev.preventDefault();
+        if (!this.isEditable) return;
         let x = await genericDialogs.armoryItemCreationPrompt();
-        if (x.itemType === null || x.itemType === "none") return;
+        if (!x?.itemType || x.itemType === "none") return;
         let itemType = x.itemType;
         let name = x.itemName.trim();
         if (name.length === 0) {
             const types = {
                 "inventory": game.i18n.localize("abfalter.newLoot"),
                 "weapon": game.i18n.localize("abfalter.newWeapon"),
+                "supernaturalShield": game.i18n.localize("abfalter.supernaturalShield.new"),
                 "armor": game.i18n.localize("abfalter.newEquipment"),
                 "ammo": game.i18n.localize("abfalter.newConsumable"),
             };
             name = (types[itemType] || types["default"]);
         }
 
-        let itemData = {
-            name: name,
-            type: itemType
-        }
-        
-        const [item] = await this.actor.createEmbeddedDocuments("Item", [{
-            name,
-            type: itemType
-        }]);
+        const itemData = { name, type: itemType };
+        if (itemType === "supernaturalShield") itemData.img = "icons/svg/shield.svg";
+        const [item] = await this.actor.createEmbeddedDocuments("Item", [itemData]);
 
         item?.sheet?.render(true);
 
@@ -1105,8 +1166,10 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
 
     static async #openResolveWindow(ev) {
         ev.preventDefault();
-        const result = await genericDialogs.hpShieldCriticalPrompt();
+        const shield = this.favoriteShield;
+        const result = await genericDialogs.hpShieldCriticalPrompt(shield);
         if (!result) return;
+        if (result.pool === "shield" && (!shield || shield !== this.favoriteShield)) return;
 
         const actor = this.actor;
         const type = result.type // "damage" | "heal"
@@ -1125,7 +1188,7 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
             let x = amount;
             // Damage to shield first, with overflow to LP
             if (result.pool === "shield") {
-                const currentShield = actor.system.shield.value ?? 0;
+                const currentShield = shield.system.lp.value;
 
                 if (currentShield >= x) {
                     shieldDamage = x;
@@ -1158,14 +1221,16 @@ export default class abfalterCharacterSheet extends foundry.applications.api.Han
         let lpNew = actor.system.lp.value - lpDamage + lpHeal;
         lpNew = Math.min(lpNew, actor.system.lp.max);
 
-        let shieldNew = actor.system.shield.value - shieldDamage + shieldHeal;
-        shieldNew = Math.max(0, Math.min(shieldNew, actor.system.shield.max));
+        if (shieldDamage || shieldHeal) {
+            const { value, max } = shield.system.lp;
+            const updated = await shield.update({ "system.lp.value": Math.max(0, Math.min(value - shieldDamage + shieldHeal, max)) });
+            if (!updated) return;
+        }
         const critNew = actor.system.aamField.crit - critDmg;
         const critBigNew = actor.system.aamField.critBig - bigCritDmg;
 
-        this.document.update({
+        await this.document.update({
             "system.lp.value": lpNew,
-            "system.shield.value": shieldNew,
             "system.aamField.crit": critNew,
             "system.aamField.critBig": critBigNew
         });

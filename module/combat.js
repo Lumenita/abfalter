@@ -1,19 +1,45 @@
+import { rollHeader } from "./utilities/abfalterSettings.js";
 import { renderTemplates } from './utilities/renderTemplates.js';
 import { templates } from './utilities/templates.js';
 import { abfalterSettingsKeys } from "./utilities/abfalterSettings.js";
-import { kiAccumulate, kiRemoveMaint  } from "./helpers/actorFunctions.js";
-
-import { genericDialogs } from './dialogs.js';
+import { kiAccumulate, kiRemoveMaint, zeonAccumulate } from "./helpers/actorFunctions.js";
 
 
 const SYSTEM_ID = "abfalter";
 const PSYCHIC_POTENTIAL_FLAG = "remainingPsychicPotential";
 const KI_ACCUMULATION_ROUND_FLAG = "kiAccumulationRound";
-const KI_CAST_ROUND_FLAG = "kiCastRound";
+const ZEON_ACCUMULATION_ROUND_FLAG = "zeonAccumulationRound";
+const ZEON_MAINTENANCE_ROUND_FLAG = "zeonMaintenanceRound";
+
+function accumulationAmount(setting, choice, bulk) {
+    if (setting === "alwaysFull") return "full";
+    if (setting === "alwaysHalf" || bulk) return "half";
+    return choice;
+}
 
 
 export default class abfalterCombat extends Combat {
- 
+	// Foundry runs this on the active GM, including the first round of combat.
+	async _onStartRound(context) {
+		await super._onStartRound(context);
+		const {round} = context;
+		if (round <= 0 || Number(this.getFlag(SYSTEM_ID, ZEON_MAINTENANCE_ROUND_FLAG)) >= round) return;
+
+		const charged = new Set();
+		for (const {actor} of this.combatants) {
+			if (!actor?.system.toggles?.automaticZeon || charged.has(actor.uuid)) continue;
+
+			// The sheet already totals only equipped turn spells, independently of accumulation.
+			const pool = actor.system.zeon;
+			if (!(pool?.turnMaint > 0 && pool.value > 0)) continue;
+
+			await actor.update({"system.zeon.value": Math.max(0, pool.value - pool.turnMaint)});
+			charged.add(actor.uuid);
+		}
+
+		if (charged.size) await this.setFlag(SYSTEM_ID, ZEON_MAINTENANCE_ROUND_FLAG, round);
+	}
+
 	/**
 	* Advances combat to the next round after resetting
 	* all round-based actor resources.
@@ -147,32 +173,15 @@ export default class abfalterCombat extends Combat {
 		return maximumPotential;
 	}
 
-	/**
-	 * Automatic Ki Accu Handler
-	 * 
-	 * @param {Actor} actor 
-	 * @param {combatant} combatant 
-	 * @param {String} param2 Ki amount & if NPC
-	 * @returns 
-	 */
+	// Query uses half on bulk initiative, where there is no individual dialog.
 	async processAutomaticKi(actor, combatant, { kiAmount = null, removeHalf = false, bulk = false } = {}) {
-		if (!actor?.system.toggles?.automaticKi || actor?.system.toggles?.accumulatingKi !== true) return;
+		if (!actor.system.toggles?.automaticKi || !actor.system.toggles.accumulatingKi) return;
 
 		const round = Math.max(Number(this.round) || 0, 1);
-		const processedRound = Number(combatant.getFlag(SYSTEM_ID, KI_ACCUMULATION_ROUND_FLAG));
-		if (processedRound === round) return;
+		if (Number(combatant.getFlag(SYSTEM_ID, KI_ACCUMULATION_ROUND_FLAG)) === round) return;
 
 		const setting = actor.system.settings?.alwaysFullKiAccu ?? "query";
-		let amount;
-
-		if (bulk) {
-			amount = setting === "alwaysFull" ? "full" : "half";
-		} else {
-			if (setting === "alwaysFull") amount = "full";
-			else if (setting === "alwaysHalf") amount = "half";
-			else amount = kiAmount;
-		}
-
+		const amount = accumulationAmount(setting, kiAmount, bulk);
 		if (!amount) return;
 
 		if (!bulk && setting === "query" && removeHalf)
@@ -182,23 +191,23 @@ export default class abfalterCombat extends Combat {
 		await combatant.setFlag(SYSTEM_ID, KI_ACCUMULATION_ROUND_FLAG, round);
 	}
 
-	async resetRoundKi() {
-		const previousRound = (Number(this.round) || 0) - 1;
-		const attributes = ["agi", "con", "dex", "str", "pow", "wp"];
+	async processAutomaticZeon(actor, combatant, { zeonAmount = null, bulk = false } = {}) {
+		if (!actor.system.toggles?.automaticZeon || !actor.system.toggles.accumulatingZeon) return;
 
+		const round = Math.max(Number(this.round) || 0, 1);
+		if (Number(combatant.getFlag(SYSTEM_ID, ZEON_ACCUMULATION_ROUND_FLAG)) === round) return;
+
+		const amount = accumulationAmount(actor.system.settings?.alwaysFullZeonAccu, zeonAmount, bulk);
+		if (!amount) return;
+
+		await zeonAccumulate(actor, amount);
+		await combatant.setFlag(SYSTEM_ID, ZEON_ACCUMULATION_ROUND_FLAG, round);
+	}
+
+	async resetRoundKi() {
 		for (const combatant of this.combatants) {
 			const actor = combatant.actor;
 			if (!actor) continue;
-
-			// If a technique was cast last round, clear accumulated Ki.
-			const castRound = Number(combatant.getFlag(SYSTEM_ID, KI_CAST_ROUND_FLAG));
-			if (castRound === previousRound) {
-				const updateData = {};
-				for (const attr of attributes)
-					updateData[`system.kiPool.${attr}.current`] = 0;
-
-				await actor.update(updateData);
-			}
 
 			// Turn off active techniques which are not maintained.
 			const techniqueUpdates = actor.items
@@ -245,29 +254,18 @@ export default class abfalterCombat extends Combat {
 			const actor = combatant?.actor;
 			if (!actor) continue;
 
-			let dialogResult = {
-				mod: 0,
-				kiAmount: null,
-				removeHalf: false
-			};
-
+			let dialogResult = { mod: 0 };
 			if (!abfalterBulkRoll) {
 				const round = Math.max(Number(this.round) || 0, 1);
-				const processedRound = Number(
-					combatant.getFlag(SYSTEM_ID, KI_ACCUMULATION_ROUND_FLAG)
-				);
-
-				const kiAlreadyProcessed = processedRound === round;
-
-				dialogResult = await openInitiativeDialog(actor, kiAlreadyProcessed);
+				const kiProcessed = Number(combatant.getFlag(SYSTEM_ID, KI_ACCUMULATION_ROUND_FLAG)) === round;
+				const zeonProcessed = Number(combatant.getFlag(SYSTEM_ID, ZEON_ACCUMULATION_ROUND_FLAG)) === round;
+				dialogResult = await openInitiativeDialog(actor, kiProcessed, zeonProcessed);
 				if (!dialogResult) continue;
 			}
 
-			await this.processAutomaticKi(actor, combatant, {
-				kiAmount: dialogResult.kiAmount,
-				removeHalf: dialogResult.removeHalf,
-				bulk: abfalterBulkRoll
-			});
+			const options = { ...dialogResult, bulk: abfalterBulkRoll };
+			await this.processAutomaticKi(actor, combatant, options);
+			await this.processAutomaticZeon(actor, combatant, options);
 
 			const mod = Number(dialogResult.mod) || 0;
 			const baseInit = actor.system.initiative.final ?? 0;
@@ -350,7 +348,7 @@ export default class abfalterCombat extends Combat {
 			const label = game.i18n.localize("abfalter.initiative");
 			const content = await foundry.applications.handlebars.renderTemplate(
 				"systems/abfalter/templates/dialogues/diceRolls/initiativeRoll.hbs",
-				{ rollData, label, actor }
+				{ rollData, label, actor, basicInfo: rollHeader(actor, "initiative", combatant.tokenId) }
 			);
 
 			const chatData = {
@@ -358,7 +356,7 @@ export default class abfalterCombat extends Combat {
 				speaker: ChatMessage.getSpeaker({ actor }),
 				sound: CONFIG.sounds.dice,
 				content,
-				flags: { rollData, actor }
+				flags: { rollData, actor, abfalter: {customChatHeaderCard: true} }
 			};
 
 			ChatMessage.applyMode(chatData, game.settings.get("core", "messageMode"));
@@ -370,22 +368,24 @@ export default class abfalterCombat extends Combat {
 	}
 }
 
-export const openInitiativeDialog = (actor, kiAlreadyProcessed = false) => {
-    const automaticKi = actor?.system.toggles?.automaticKi ?? false;
-	const accumulatingKi = actor?.system.toggles?.accumulatingKi === true;
-    const setting = actor?.system.settings?.alwaysFullKiAccu ?? "query";
-
+export const openInitiativeDialog = (actor, kiAlreadyProcessed = false, zeonAlreadyProcessed = false) => {
+    const {toggles = {}, settings = {}, maccu} = actor.system;
     return initiativeDialog({
         content: "Modifier",
         placeholder: "0",
-		showKiOptions: automaticKi && accumulatingKi && setting === "query" && !kiAlreadyProcessed
+        showKiOptions: toggles.automaticKi && toggles.accumulatingKi
+            && (settings.alwaysFullKiAccu ?? "query") === "query" && !kiAlreadyProcessed,
+        showZeonOptions: toggles.automaticZeon && toggles.accumulatingZeon
+            && (settings.alwaysFullZeonAccu ?? "query") === "query" && !zeonAlreadyProcessed,
+        zeonFull: maccu?.finalFull,
+        zeonHalf: maccu?.finalHalf
     });
 };
 
-export const initiativeDialog = async ({ content, placeholder = "", showKiOptions = false }) => {
-    const html = await renderTemplates({
+export const initiativeDialog = async ({ content, placeholder = "", showKiOptions = false, showZeonOptions = false, zeonFull, zeonHalf }) => {
+    const [html] = await renderTemplates({
         name: templates.initiative,
-        context: { content, placeholder, showKiOptions }
+        context: { content, placeholder, showKiOptions, showZeonOptions, zeonFull, zeonHalf }
     });
 
     return new Promise(resolve => {
@@ -420,6 +420,7 @@ export const initiativeDialog = async ({ content, placeholder = "", showKiOption
                             kiAmount: showKiOptions
                                 ? form.elements.kiAmount?.value ?? "full"
                                 : null,
+                            zeonAmount: showZeonOptions ? form.elements.zeonAmount?.value ?? "full" : null,
                             removeHalf: showKiOptions
                                 ? form.elements.removeHalf?.checked ?? false
                                 : false

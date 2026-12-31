@@ -1,0 +1,29 @@
+<div class="abfRollCard gm-only">
+    <div class="rcHealing">
+        <div class="rcTag rcDefense"><i class="fa-solid fa-heart"></i>{{localize "abfalter.healingResolution"}}</div>
+        <div>{{healingData.casterName}} — {{healingData.sourceName}}</div>
+        <div class="rcInfo">{{localize "abfalter.healing"}}: {{healingData.amount}}{{#if healingData.percentage}}% (missing LP){{else}} LP{{/if}}</div>
+        {{#each healingData.targets}}
+        <div class="rcDefender">
+            <div class="rcPair">
+                <strong>{{name}}</strong>
+                <span>{{#if success}}{{after}}{{else}}{{current}}{{/if}} / {{maximum}} {{localize "abfalter.lp"}}</span>
+            </div>
+            {{#if ../pending}}
+                <div>{{localize "abfalter.healingSuggested"}}: {{suggested}}</div>
+                <label class="rcPair">{{localize "abfalter.healingOverride"}}
+                    <input type="number" min="0" step="1" class="healingOverride" data-actor-uuid="{{actorUuid}}" placeholder="{{localize 'abfalter.healingAuto'}}">
+                </label>
+            {{else}}
+                {{#if success}}<div>{{localize "abfalter.healingApplied"}}: +{{applied}}</div>{{/if}}
+                {{#if review}}<div>{{localize "abfalter.healingReview"}}</div>{{/if}}
+            {{/if}}
+        </div>
+        {{/each}}
+        {{#if pending}}
+        <div class="rcActions"><button type="button" class="applyHealingToActors">{{localize "abfalter.healingApply"}}</button></div>
+        {{/if}}
+        {{#if processing}}<div>{{localize "abfalter.healingProcessing"}}</div>{{/if}}
+        {{#if complete}}<div>{{localize "abfalter.healingComplete"}}</div>{{/if}}
+    </div>
+</div>

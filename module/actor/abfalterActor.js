@@ -1,3 +1,5 @@
+import { metaMagicRanks } from "../utilities/spell-metamagic.js";
+import { prepareMagicSettings } from "../utilities/spell-system.js";
 import { abfalterSettingsKeys } from "../utilities/abfalterSettings.js";
 
 export default class abfalterActor extends Actor {
@@ -2237,7 +2239,7 @@ export default class abfalterActor extends Actor {
         }
         system.maccu.finalFull = Math.floor(system.maccu.base + system.maccu.fromPow + (system.maccu.mult * system.maccu.fromPow) + system.maccu.spec + system.maccu.bonus + system.maccu.temp);
         system.maccu.finalHalf = Math.ceil(system.maccu.finalFull / 10) * 5;
-        system.mregen.final = Math.floor(((system.maccu.fromPow * system.mregen.regenmult) + system.mregen.spec + system.mregen.temp + system.mregen.bonus + system.maccu.finalFull) * system.mregen.recoverymult);
+        system.mregen.final = Math.floor(((system.maccu.fromPow * system.mregen.regenmult) + system.mregen.spec + system.mregen.temp + system.mregen.bonus + system.maccu.finalFull + metaMagicRanks(this).regeneration) * system.mregen.recoverymult);
         system.mregen.finalMinusMaint = Math.floor(system.mregen.final - system.zeon.dailyMaint);
         system.zeon.max = Math.floor(system.zeon.base + system.zeon.fromPow + system.zeon.class + system.zeon.spec + system.zeon.temp + system.zeon.bonus);
         if (system.settings.autoLowZeonPen) {
@@ -2511,11 +2513,13 @@ export default class abfalterActor extends Actor {
         system.psychicPoint.max = Math.floor(system.ppoint.final - (+classBonuses.usedpp + system.ppotential.fromPP + +classBonuses.matrixpp + system.ppoint.innateSlotCost + classBonuses.psyMaintPP));
 
 
+        prepareMagicSettings(system.magicSettings);
+
         // 2nd Item load for derived Item values.
         let pushSpeed = 0;
         this.items.reduce((arr, item) => {
             if (item.type === "weapon" || item.type === "secondary" 
-                || item.type === "psychicMatrix" || item.type === "maintPower" || item.type === "zeonMaint") {
+                || item.type === "psychicMatrix" || item.type === "maintPower" || item.type === "zeonMaint" || item.type === "spell") {
                 item.prepareData();
                 if (item.type === "weapon" && item.system.equipped) {
                     pushSpeed += item.system.pushSpeed.applied || 0;

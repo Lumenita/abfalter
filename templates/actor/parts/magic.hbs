@@ -52,6 +52,12 @@
                         </button>
                         {{/if}}
                     </div>
+
+                    <div class="castSpellsRow">
+                        <button type="button" data-action="abfRollButton" data-label="castSpells">
+                            <span>{{localize "abfalter.castSpells"}}</span>
+                        </button>
+                    </div>
                 </fieldset><!--Magic Projection-->
 
                 <fieldset class="mTheory {{#if system.toggles.magicTheoryVis}}hidden{{/if}}">
@@ -66,34 +72,52 @@
                 </fieldset><!--Magic Theory-->
             </div>
 
-            <fieldset class="maccu">
-                <legend>
-                    {{localize "abfalter.maccua"}}
-                    <label class="expand-box">
-                        <a data-action="toggleValue" class="{{#if system.maccu.status}}showOpacity{{/if}}" data-label="system.maccu.status" data-ability="{{system.maccu.status}}"><i class="{{#if system.maccu.status}}fas fa-caret-up{{else}}fas fa-caret-down{{/if}}"></i></a>
-                    </label>
-                </legend>
-                {{#if system.maccu.status}}
-                <div>
-                    <label> <span> {{localize "abfalter.base"}} </span> <input type="number" name="system.maccu.base" value="{{system.maccu.base}}" /> </label>
-                    <label> <span> {{localize "abfalter.frompow"}} </span> <input type="number" name="system.maccu.fromPow" value="{{system.maccu.fromPow}}" readonly /> </label>
-                    <label> <span> {{localize "abfalter.mult"}} </span> <input type="number" name="system.maccu.mult" value="{{system.maccu.mult}}" /> </label>
-                    <label> <span> {{localize "abfalter.spec"}} </span> <input type="number" name="system.maccu.spec" value="{{system.maccu.spec}}" /> </label>
-                </div>
-                {{/if}}
-                <label> <span> {{localize "abfalter.temp"}} </span> <input type="number" name="system.maccu.temp" value="{{system.maccu.temp}}" /> </label>
-                <label> <span> {{localize "abfalter.final"}} </span> <input type="number" name="system.maccu.finalFull" value="{{system.maccu.finalFull}}" readonly /> </label>
-                <label> <span> {{localize "abfalter.actual"}} </span> <input type="number" name="system.maccu.actual" value="{{system.maccu.actual}}" /> </label>
-                <div>
-                    <button type="button" data-action="magicAccuHalf" data-ability="{{system.maccu.finalHalf}}">
-                        <span> {{localize "abfalter.half"}} </span>
-                    </button>
-                    <button type="button" data-action="magicAccuFull" data-ability="{{system.maccu.finalFull}}">
-                        <span> {{localize "abfalter.full"}} </span>
-                    </button>
-                </div>
-            </fieldset><!--Accumulation-->
-    
+            <div class="maccuContainer">
+                <fieldset class="maccu">
+                    <legend>
+                        {{localize "abfalter.maccua"}}
+                        <label class="expand-box">
+                            <a data-action="toggleValue" class="{{#if system.maccu.status}}showOpacity{{/if}}" data-label="system.maccu.status" data-ability="{{system.maccu.status}}"><i class="{{#if system.maccu.status}}fas fa-caret-up{{else}}fas fa-caret-down{{/if}}"></i></a>
+                        </label>
+                    </legend>
+                    {{#if system.maccu.status}}
+                    <div>
+                        <label> <span> {{localize "abfalter.base"}} </span> <input type="number" name="system.maccu.base" value="{{system.maccu.base}}" /> </label>
+                        <label> <span> {{localize "abfalter.frompow"}} </span> <input type="number" name="system.maccu.fromPow" value="{{system.maccu.fromPow}}" readonly /> </label>
+                        <label> <span> {{localize "abfalter.mult"}} </span> <input type="number" name="system.maccu.mult" value="{{system.maccu.mult}}" /> </label>
+                        <label> <span> {{localize "abfalter.spec"}} </span> <input type="number" name="system.maccu.spec" value="{{system.maccu.spec}}" /> </label>
+                    </div>
+                    {{/if}}
+                    <label> <span> {{localize "abfalter.temp"}} </span> <input type="number" name="system.maccu.temp" value="{{system.maccu.temp}}" /> </label>
+                    <label> <span> {{localize "abfalter.final"}} </span> <input type="number" name="system.maccu.finalFull" value="{{system.maccu.finalFull}}" readonly /> </label>
+                    <label> <span> {{localize "abfalter.actual"}} </span> <input type="number" name="system.maccu.actual" value="{{system.maccu.actual}}" /> </label>
+                    <div>
+                        <button type="button" data-action="magicAccuHalf">
+                            <span> {{localize "abfalter.half"}} </span>
+                        </button>
+                        <button type="button" data-action="magicAccuFull">
+                            <span> {{localize "abfalter.full"}} </span>
+                        </button>
+                    </div>
+                </fieldset><!--Accumulation-->
+
+                <fieldset class="zeonManage">
+                    <legend>{{localize "abfalter.zeonManage"}}</legend>
+                    <div>
+                        <button type="button" data-action="toggleValue" data-label="system.toggles.automaticZeon"
+                                data-ability="{{system.toggles.automaticZeon}}" class="{{#if system.toggles.automaticZeon}}kiBought{{/if}}">
+                            {{#if system.toggles.automaticZeon}}{{localize "abfalter.kiAutomatic"}}{{else}}{{localize "abfalter.manual"}}{{/if}}
+                        </button>
+                        {{#if system.toggles.automaticZeon}}
+                        <button type="button" data-action="toggleValue" data-label="system.toggles.accumulatingZeon"
+                                data-ability="{{system.toggles.accumulatingZeon}}" class="{{#if system.toggles.accumulatingZeon}}kiBought{{/if}}">
+                            {{#if system.toggles.accumulatingZeon}}{{localize "abfalter.accumulating"}}{{else}}{{localize "abfalter.standby"}}{{/if}}
+                        </button>
+                        {{/if}}
+                    </div>
+                </fieldset>
+            </div>
+
             <fieldset class="mregen">
                 <legend>
                     {{localize "abfalter.maccur"}}

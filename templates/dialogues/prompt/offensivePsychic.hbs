@@ -5,24 +5,7 @@
             <span id="atkInfo"></span> 
         </div>
 
-        <div class="armorRow" id="dmgRow">
-            <label for="dmgMod">{{localize "abfalter.damage"}}</label>
-            <div>
-                <input type="number" id="dmgMod" value="0" step="1"/>
-                <span>|</span>
-                <span id="dmgFinalValue"></span>
-            </div>
-        </div>
-
-        <div class="armorRow" id="atPenRow">
-            <label for="atPenMod"> {{localize "abfalter.atPen"}} </label>
-            <div>
-                <input type="number" id="atPenMod" value="0" step="1"/>
-                <span>|</span>
-                <span id="atPenFinalValue"></span>
-            </div>
-        </div>
-
+        {{> "systems/abfalter/templates/dialogues/partials/attackModifiers.hbs"}}
         <label>
             <span>{{localize "abfalter.damageType"}}</span>
             <select id="damageTypeDropdown"></select>
@@ -35,19 +18,23 @@
 
         <div class="matrixAimDiv">
             <span>{{localize "abfalter.location"}}</span>
+            {{#unless isMagic}}
             <button type="button" id="precisionMatrixToggle"> 
                 <span id="precisionModeLabel">
                     {{localize "abfalter.regular"}}
                 </span>
             </button>
+            {{/unless}}
 
             <select id="directedAtkDropdown"></select>
         </div>
+        {{#unless isMagic}}
 
         <label>
             <span>{{localize "abfalter.pp"}}</span>
             <select id="ppDropdown"></select>
         </label>
+        {{/unless}}
         
         <label> 
             <span> {{localize "abfalter.dialogs.modifier"}} </span>

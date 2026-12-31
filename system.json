@@ -2,10 +2,10 @@
   "id": "abfalter",
   "title": "Anima Beyond Fantasy Altered",
   "description": "Engligh Version of 'Fantasy Flight Games' Anima Beyond Fantasy System altered by some house rules.",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "compatibility": {
     "minimum": 14,
-    "verified": "14.369"
+    "verified": "14.370"
   },
    "documentTypes": {
     "Actor": {
@@ -37,7 +37,8 @@
       "proficiency": {},
       "zeonMaint": {},
       "backgroundInfo": {},
-      "kiAbility": {}
+      "kiAbility": {},
+      "supernaturalShield": {}
     }
   },
   "authors": [
@@ -61,7 +62,7 @@
   "license": "LICENSE.txt",
   "url": "https://github.com/Lumenita/abfalter",
   "manifest": "https://raw.githubusercontent.com/Lumenita/abfalter/main/system.json",
-  "download": "https://github.com/Lumenita/abfalter/releases/download/v1.7.0/abfalter.zip",
+  "download": "https://github.com/Lumenita/abfalter/releases/download/v1.7.1/abfalter.zip",
   "languages": [
     {
       "lang": "en",

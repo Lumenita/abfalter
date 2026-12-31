@@ -1,0 +1,6 @@
+<div class="rcStats">
+    <div><small>{{localize "abfalter.dmgShort"}}</small>
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=damage hidden=view.hideDamage}} {{#if damageType}}{{localize (concat "abfalter." damageType)}}{{/if}}</b></div>
+    <div><small>{{localize "abfalter.atPen"}}</small>
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=pen hidden=view.hidePen}}</b></div>
+</div>

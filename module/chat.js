@@ -1,4 +1,7 @@
 import * as diceFunctions from "./diceroller.js";
+import { createSupernaturalShield, createPsychicShieldMaintenance } from "./utilities/supernatural-shield.js";
+
+const manifestingShields = new Set();
 
 export function addChatListeners(chatMessage, html) {
     const bindButton = (selector, callback) => {
@@ -24,8 +27,9 @@ export function addChatListeners(chatMessage, html) {
     updateResistanceAcceptButton(chatMessage, html);
 
     // Resolve Combat
-    bindChange('.resolveDmgOption input[type="radio"]', diceFunctions.updateResolveDamagePreview);
+    bindChange('select.rcFactor, .resolveDmgOption input[type="radio"]', diceFunctions.updateResolveDamagePreview);
     bindButton("button.applyDamageToActors", diceFunctions.resolveApplyDamageToActors);
+    bindButton("button.applyHealingToActors", diceFunctions.resolveApplyHealingToActors);
     // Martial
     bindButton("button.offContinuationRoll", diceFunctions.offenseContinuationRollFunction);
     bindButton("button.effectContinuationRoll", diceFunctions.effectContinuationRollFunction);
@@ -37,6 +41,10 @@ export function addChatListeners(chatMessage, html) {
     bindButton("button.selectMatrixEffect", matrixChatUpdate);
     bindButton("button.attackMatrixTargets", matrixPrepareAttack);
     bindButton("button.effectMatrixTargets", matrixPrepareEffect);
+    bindButton("button.spellSelectTargets", diceFunctions.spellTargetDialogue);
+    html.querySelectorAll("button.spellSelectTargets").forEach(button => {
+        if (!chatMessage.isAuthor && !game.user.isGM) button.disabled = true;
+    });
    
     bindButton("button.psychicDifficulty", psychicChatUpdate);
     
@@ -71,10 +79,20 @@ async function toggleValue2(msg, html, ev) {
     ev.currentTarget.classList.toggle("ItemDescClose");
 }
 
+// Use the casting token's synthetic actor throughout effect selection and targeting.
+async function psychicEffectCaster(msg) {
+    const uuid = msg.flags.abfalter.matrixDetails.actorUuid;
+    if (uuid) return fromUuid(uuid);
+    const {scene, token, actor} = msg.speaker;
+    return game.scenes.get(scene)?.tokens.get(token)?.actor
+        ?? canvas.tokens?.get(token)?.actor ?? game.actors.get(actor);
+}
+
 async function matrixChatUpdate(msg, html, ev) {
     const label = ev.currentTarget.getAttribute("data-effect-key");
+    if (msg.flags.abfalter.matrixDetails?.type === "shield") return manifestMatrixShield(msg, label);
     const template = "systems/abfalter/templates/dialogues/diceRolls/potentialMatrixRoll.hbs";
-    let matrixResolution = msg.flags.abfalter.matrixResolution;
+    const matrixResolution = foundry.utils.deepClone(msg.flags.abfalter.matrixResolution);
     const effect = matrixResolution.availableEffects.find(e => e.key === label);
     let title = game.i18n.localize(`abfalter.` + effect.title)
     matrixResolution.chosenTitle = `${title} (${effect.titleNum}) `;
@@ -82,8 +100,10 @@ async function matrixChatUpdate(msg, html, ev) {
     matrixResolution.matrixName = msg.flags.abfalter.matrixDetails.name;
 
     const token = canvas.tokens.get(msg.speaker.token);
-    const actor = token?.actor ?? game.actors.get(msg.speaker.actor);
-    const item = actor.items.get(msg.flags.abfalter.matrixDetails.matrixId);
+    const actor = msg.flags.abfalter.matrixDetails.type === "effect"
+        ? await psychicEffectCaster(msg) : token?.actor ?? game.actors.get(msg.speaker.actor);
+    const item = actor?.items.get(msg.flags.abfalter.matrixDetails.matrixId);
+    if (!item) return ui.notifications.warn("The casting matrix is unavailable.");
     const itemEffect = item.system.matrixDetails[label]; //msg.flags.abfalter.matrixDetails.effectDetails
 
     if (msg.flags.abfalter.matrixDetails.type == "attack") {
@@ -128,11 +148,6 @@ async function matrixChatUpdate(msg, html, ev) {
         matrixResolution.immunityType = item.system.effectImmuType;
     }
 
-    if (msg.flags.abfalter.matrixDetails.type === "shield") {
-        matrixResolution.shieldValue = itemEffect.shieldValueFinal;
-        matrixResolution.shieldInfo = itemEffect.infoLine;
-    }
-
     matrixResolution.isFired = item.system.isFired;
     matrixResolution.isInvisible = item.system.isInvisible;
     matrixResolution.chosenKey = label;
@@ -148,6 +163,83 @@ async function matrixChatUpdate(msg, html, ev) {
         "flags.abfalter.matrixResolution": matrixResolution
      });
 } 
+
+/** A successful psychic shield is created only when its achieved tier is chosen. */
+async function manifestMatrixShield(msg, label) {
+    if ((!msg.isAuthor && !game.user.isGM) || manifestingShields.has(msg.id)) return;
+    manifestingShields.add(msg.id);
+    let shield;
+    let actor;
+    let created = false;
+    let maintenance;
+    let maintenanceCreated = false;
+    try {
+        const current = game.messages.get(msg.id);
+        const flags = current?.flags?.abfalter;
+        const details = flags?.matrixDetails;
+        const resolution = flags?.matrixResolution;
+        if (details?.type !== "shield" || !details.resolved || !resolution?.hasSuccessfulEffect || resolution.failed || resolution.chosen) return;
+        const effect = resolution.availableEffects?.find(entry => entry.key === label && !entry.failure);
+        if (!effect) return;
+        if (details.actorUuid) actor = await fromUuid(details.actorUuid);
+        else if (current.speaker?.token && current.speaker?.scene) {
+            const token = game.scenes.get(current.speaker.scene)?.tokens.get(current.speaker.token);
+            actor = token?.actor;
+        } else actor = ChatMessage.getSpeakerActor(current.speaker);
+        if (!actor?.isOwner) throw new Error("The psychic shield caster is unavailable or not owned.");
+        const matrix = actor.items.get(details.matrixId);
+        const grade = matrix?.system?.matrixDetails?.[label];
+        if (matrix?.type !== "psychicMatrix" || matrix.system.type !== "shield" || !grade || grade.failure) throw new Error("The selected shield tier is no longer available.");
+        const lp = Math.max(0, Math.floor(Number(grade.shieldValueFinal ?? grade.shieldValue) || 0));
+        const next = foundry.utils.deepClone(resolution);
+        next.chosenTitle = `${game.i18n.localize(`abfalter.${effect.title}`)} (${effect.titleNum}) `;
+        next.chosenDesc = effect.description;
+        next.matrixName = details.name;
+        next.shieldValue = lp;
+        next.shieldInfo = `${game.i18n.localize("abfalter.shield")} ${game.i18n.localize("abfalter.lp")}: ${lp}`;
+        next.isFired = matrix.system.isFired;
+        next.isInvisible = matrix.system.isInvisible;
+        next.chosenKey = label;
+        next.chosen = true;
+        if (details.maintainShield === true && matrix.system.maint === "Yes") {
+            const existing = actor.items.find(item => item.type === "maintPower" && item.flags?.abfalter?.shieldSourceMessageId === current.id);
+            maintenance = await createPsychicShieldMaintenance(actor, matrix, {messageId: current.id, description: effect.description});
+            maintenanceCreated = !existing;
+            next.maintenanceCreated = true;
+            next.maintenanceItemId = maintenance.id;
+        }
+        // Old cards without a recorded preference retain their original behavior.
+        if (lp > 0 && details.createShield !== false) {
+            const existing = actor.items.find(item => item.type === "supernaturalShield" && item.flags?.abfalter?.shieldSourceMessageId === current.id);
+            shield = await createSupernaturalShield(actor, {
+                name: details.name, img: details.img, sourceType: "psychic",
+                maintenanceId: maintenance?.id ?? "", lp, description: [details.desc, effect.description].filter(Boolean).join("\n")
+            }, {messageId: current.id});
+            created = !existing;
+            next.shieldCreated = true;
+            next.shieldItemId = shield.id;
+        }
+        next.rollFinished = true;
+        const content = await foundry.applications.handlebars.renderTemplate("systems/abfalter/templates/dialogues/diceRolls/potentialMatrixRoll.hbs", {
+            basicInfo: flags.basicInfo, rollData: flags.rollData, matrixDetails: details, matrixResolution: next
+        });
+        await current.update({content, "flags.abfalter.matrixResolution": next});
+    } catch (error) {
+        // Leave a failed manifestation retryable; never remove a pre-existing shield.
+        if (created && shield) {
+            try {await actor.deleteEmbeddedDocuments("Item", [shield.id], {abfalterShieldSync: true});}
+            catch (cleanupError) {console.error("Abfalter | Psychic shield rollback failed", cleanupError);}
+        }
+        if (maintenanceCreated && maintenance) {
+            try {await actor.deleteEmbeddedDocuments("Item", [maintenance.id], {abfalterShieldSync: true});}
+            catch (cleanupError) {console.error("Abfalter | Psychic maintenance rollback failed", cleanupError);}
+        }
+        console.error("Abfalter | Psychic shield manifestation failed", error);
+        ui.notifications.error(game.i18n.localize("abfalter.supernaturalShield.creationFailed"));
+    } finally {
+        manifestingShields.delete(msg.id);
+    }
+}
 
 async function matrixPrepareAttack(msg, html, ev) {
     if (!msg.isAuthor && !game.user.isGM) return;
@@ -169,11 +261,19 @@ async function matrixPrepareAttack(msg, html, ev) {
 
 async function matrixPrepareEffect(msg, html, ev) {
     if (!msg.isAuthor && !game.user.isGM) return;
-    const actor = game.actors.get(msg.speaker.actor);
+    const actor = await psychicEffectCaster(msg);
+    if (!actor) return ui.notifications.warn("The psychic caster is unavailable.");
+    const {matrixDetails, matrixResolution} = msg.flags.abfalter;
+    const matrix = actor.items.get(matrixDetails.matrixId);
+    // Prefer the matrix's current setting. A missing flag must never silently bypass defense.
+    const useProj = matrix?.system.effectUseProj ?? matrixResolution.effectUseProj;
+    if (typeof useProj !== "boolean") {
+        return ui.notifications.warn("Cannot determine whether this matrix requires projection. Check the matrix and cast again.");
+    }
     const info = {
         name: msg.flags.abfalter.matrixDetails.name,
         type: "psychic",
-        useProj: msg.flags.abfalter.matrixResolution.effectUseProj,
+        useProj,
         projBonus: msg.flags.abfalter.matrixResolution.effectProjBonus,
         useAT: msg.flags.abfalter.matrixResolution.useAT,
         atLabel: msg.flags.abfalter.matrixResolution.atLabel,
@@ -189,7 +289,7 @@ async function matrixPrepareEffect(msg, html, ev) {
         isInvisible: msg.flags.abfalter.matrixResolution.isInvisible,
         potentialMsgId: msg._id   
     }
-    diceFunctions.effectProjDialogue({actor: actor, effectInfo: info})
+    return diceFunctions.effectProjDialogue({actor, effectInfo: info});
 }
 
 async function spellChatUpdate(msg, html, ev) {
@@ -275,7 +375,7 @@ async function resolveResClicked(msg, html, ev) {
 
     const defenderData = msg.flags?.abfalter?.resolveData?.defenderValues?.[tokenId];
 
-    if (!defenderData?.requiresResistance) return;
+    if (!defenderData?.requiresResistance || defenderData.resistanceAccepted) return;
 
     const token = canvas.tokens?.get(tokenId);
     const actor = token?.actor;
@@ -292,9 +392,12 @@ async function resolveResClicked(msg, html, ev) {
         resValue: defenderData.resValue,
         resTypeList: defenderData.resTypeList,
         resBonus: defenderData.resBonus,
+        armorResBonus: defenderData.armorResBonus,
+        pierceResBonus: defenderData.pierceResBonus,
         failedRes: defenderData.failedRes,
         useImmunity: defenderData.useImmunity,
         immunityType: defenderData.immunityType,
+        immunityBonus: defenderData.immunityBonus,
         sourceMessageId: msg.id,
         tokenId: tokenId,
     };
@@ -313,6 +416,8 @@ async function resolveResClicked(msg, html, ev) {
 function resistanceAlreadyRolled(sourceMessageId, tokenId) {
     return game.messages.some(message => {
         const result = message.flags?.abfalter?.resistanceResult;
+        // A GM check interrupted before auto-acceptance in older versions can be rerolled.
+        if (game.user.isGM && message.author?.isGM && result && !result.accepted && result.success === undefined) return false;
 
         return (
             result?.sourceMessageId === sourceMessageId &&
@@ -474,7 +579,6 @@ async function sendDefenseClicked(msg, html, ev) {
     const defenseDetails = foundry.utils.deepClone(msg.flags?.abfalter?.defenseDetails ?? {});
     const rollData = foundry.utils.deepClone(msg.flags?.abfalter?.rollData ?? {});
     const basicInfo = foundry.utils.deepClone(msg.flags?.abfalter?.basicInfo ?? {});
-    const defSettings = foundry.utils.deepClone(msg.flags?.abfalter?.defSettings ?? {});
 
     let status = 'accepted';
 
@@ -484,7 +588,6 @@ async function sendDefenseClicked(msg, html, ev) {
     const content = await foundry.applications.handlebars.renderTemplate(template, {
         basicInfo,
         defenseDetails,
-        defSettings,
         rollData,
         actor,
         status
@@ -493,11 +596,12 @@ async function sendDefenseClicked(msg, html, ev) {
     await diceFunctions.finalizeDefenseMessage({ defenseMessageId: msg.id });
 }
 
-//Gray out un-owned button for defense.
+// Keep target labels and locks in sync when a defense updates the parent message.
 function updateDefenseButtonOwnership(msg, html, ev) {
     const buttons = html.querySelectorAll("button.abfDefendButton");
     if (!buttons.length) return;
 
+    let completed = 0;
     for (const button of buttons) {
         const actorId = button.dataset.actorId;
         const tokenId = button.dataset.tokenId;
@@ -511,6 +615,10 @@ function updateDefenseButtonOwnership(msg, html, ev) {
 
         const canDefend = game.user.isGM || Boolean(defenderActor?.isOwner);
 
+        if (status === "completed") {
+            completed++;
+            button.textContent = game.i18n.localize("abfalter.rollCard.completed");
+        }
         // lock if attack roll is already locked or defense has been accepted
         const isLocked =
             button.dataset.lockedByRoll === "true" ||
@@ -537,15 +645,34 @@ function updateDefenseButtonOwnership(msg, html, ev) {
             button.title = "";
         }
     }
+    if (completed === buttons.length) {
+        const hint = html.querySelector(".rcDivider .rcHint");
+        if (hint) hint.textContent = game.i18n.localize("abfalter.rollCard.complete");
+    }
 }
 
 export function hideResolveControls(chatMessage, html) {
     if (!chatMessage.flags?.abfalter?.customChatHeaderCard) return;
     if (game.user.isGM) {
+        html.querySelector(".abfRollCard")?.classList.add("rcGM");
         html.querySelectorAll(".player-only").forEach(el => el.style.display = "none");
     } else {
         html.querySelectorAll(".gm-only").forEach(el => el.style.display = "none");
     }
+
+    // A hidden or empty description should leave a static, readable power tile.
+    html.querySelectorAll(".abfRollCard details.rcPower").forEach(tile => {
+        const description = tile.querySelector(":scope > .rcRich");
+        if (!description) return;
+        if (!game.user.isGM) description.querySelectorAll(".gm-only").forEach(el => el.remove());
+        const hidden = !game.user.isGM && description.classList.contains("gm-only");
+        if (!hidden && (description.textContent.trim() || description.querySelector("img, video, audio"))) return;
+
+        const header = document.createElement("div");
+        header.className = "rcPower rcPowerHead";
+        header.append(...tile.querySelector("summary").childNodes);
+        tile.replaceWith(header);
+    });
 }
 
 

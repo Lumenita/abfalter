@@ -16,6 +16,16 @@
     </div>
     {{/if}}
 
+    {{#if showZeonOptions}}
+    <div class="form-group">
+        <label for="zeonAmount">{{localize "abfalter.zeonAccumulation"}}</label>
+        <select name="zeonAmount" id="zeonAmount">
+            <option value="full">{{localize "abfalter.fullAccu"}} (+{{zeonFull}})</option>
+            <option value="half">{{localize "abfalter.halfAccu"}} (+{{zeonHalf}})</option>
+        </select>
+    </div>
+    {{/if}}
+
     <div class="abfDivFormat form-group">
         <label>{{content}}</label>
         <input id="dialog-input"

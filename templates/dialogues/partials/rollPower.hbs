@@ -1,0 +1,12 @@
+<details class="rcPower" {{#if descToggle}}open{{/if}}>
+    <summary class="rcPowerHead">
+        <img src="{{power.img}}" alt="" class="{{#if view.hideAction}}gm-only abfPrivate{{/if}}">
+        <span class="rcIdentity">
+            <strong class="rcTitle">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=power.name hidden=view.hideAction placeholder=(localize "abfalter.unknown")}}</strong>
+            <span class="rcSub {{#if view.hideAction}}gm-only abfPrivate{{/if}}">{{#if power.path}}{{power.path}} · {{/if}}{{#if power.typeLabel}}{{power.typeLabel}}{{else}}{{power.tag}}{{/if}}</span>
+        </span>
+    </summary>
+    <div class="rcRich {{#if view.hideDescription}}gm-only abfPrivate{{/if}}">
+        {{> @partial-block}}
+    </div>
+</details>

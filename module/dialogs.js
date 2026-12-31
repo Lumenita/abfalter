@@ -143,9 +143,9 @@ export const genericDialogs = {
     * Prompt for applying HP, Shield, and Criticals
     * returns { pool, amount, critical }
     */
-    hpShieldCriticalPrompt: async () => {
+    hpShieldCriticalPrompt: async (shield) => {
         const templatePath = "systems/abfalter/templates/dialogues/prompt/resolveWindow.hbs";
-        const html = await foundry.applications.handlebars.renderTemplate(templatePath, {});
+        const html = await foundry.applications.handlebars.renderTemplate(templatePath, { shield });
         return genericDialogs.promptForm(
             game.i18n.localize("abfalter.resolveWindowTitle"),
             html,

@@ -3,10 +3,12 @@
         <input type="radio" name="pool" value="health" checked>
         {{localize "abfalter.lifePoints"}}
     </label>
+    {{#if shield}}
     <label>
         <input type="radio" name="pool" value="shield">
-        {{localize "abfalter.shield"}}
+        {{localize "abfalter.shield"}} ({{shield.name}})
     </label>
+    {{/if}}
 </div>
 
 <div class="form-group abfDivFormat">

@@ -1,0 +1,37 @@
+<form>
+    <div class="abfDivFormat spellPrompt">
+        <label>
+            <span>{{localize "abfalter.mproj"}}</span>
+            <select id="projectionMode" aria-label="{{localize 'abfalter.mproj'}}">
+                <option value="generic">{{localize "abfalter.genericProjection"}}</option>
+                <option value="attack">{{localize "abfalter.attack"}}</option>
+                <option value="effect">{{localize "abfalter.effect"}}</option>
+            </select>
+        </label>
+        <label id="projectionSpellRow">
+            <span>{{localize "abfalter.rollCard.spell"}}</span>
+            <select id="projectionSpell" aria-label="{{localize 'abfalter.rollCard.spell'}}"></select>
+        </label>
+        <label id="projectionGradeRow">
+            <span>{{localize "abfalter.difficulty"}}</span>
+            <select id="projectionGrade" aria-label="{{localize 'abfalter.difficulty'}}"></select>
+        </label>
+        <label id="projectionDamageTypeRow">
+            <span>{{localize "abfalter.dmgType"}}</span>
+            <select id="projectionDamageType"></select>
+        </label>
+        <div class="spellSummary" id="projectionSpellInfo"></div>
+        {{> "systems/abfalter/templates/dialogues/partials/attackModifiers.hbs"}}
+        <div id="projectionModifiers">
+            <label>
+                <span>{{localize "abfalter.action"}}</span>
+                <select id="projectionAction"></select>
+            </label>
+            <label>
+                <span>{{localize "abfalter.mod"}}</span>
+                <input id="projectionMod" type="number" value="0" step="5" />
+            </label>
+        </div>
+        <div id="projectionTargetSummary"></div>
+    </div>
+</form>

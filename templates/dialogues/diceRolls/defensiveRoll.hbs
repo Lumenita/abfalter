@@ -1,34 +1,19 @@
-{{> "systems/abfalter/templates/dialogues/partials/customChatHeader.hbs"}}
-
-<div class="baseAbfalterV2 defaultRollMsg autoDefRollMsg" data-actor-id="{{actor._id}}">
-    <div>
-        <span> {{defenseDetails.defTypeName}} </span>
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.defense" icon="fa-shield-halved" tone="rcDefense"}}
+    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs" series=(abfRollSeries rollData) view=basicInfo.view continuation="defensiveContinuationRoll" source=defenseDetails.defTypeName}}
+    {{#if defenseDetails.shieldId}}
+    <div class="rcShield {{#if basicInfo.view.hideAction}}gm-only abfPrivate{{/if}}">
+        <i class="fa-solid fa-shield-halved"></i> {{defenseDetails.shieldName}}
     </div>
-
-    {{> "systems/abfalter/templates/dialogues/partials/customDefaultRoll.hbs"}}
-
-    <div class="defenseArmorDisplay">
-        <div class="defenseArmorRow">
-            {{#each defenseDetails.selectedAT}}
-                <div class="defenseArmorCell"><strong>{{this.name}}</strong></div>
-            {{/each}}
-        </div>
-
-        <div class="defenseArmorRow">
-            {{#each defenseDetails.selectedAT}}
-                <div class="defenseArmorCell">{{this.atValue}}</div>
-            {{/each}}
-        </div>
+    {{/if}}
+    {{#ifEquals defenseDetails.selectedAT.length 1}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollArmor.hbs" armorType=defenseDetails.selectedAT.[0].tag armorValue=defenseDetails.selectedAT.[0].atValue view=basicInfo.view}}
+    {{else if defenseDetails.selectedAT.length}}
+    <div class="rcArmor {{#if basicInfo.view.hideArmor}}gm-only abfPrivate{{/if}}">
+        {{#each defenseDetails.selectedAT}}
+        <div><small>{{name}}</small><b>{{atValue}}</b></div>
+        {{/each}}
     </div>
-
-    {{#each rollData as |roll i|}}
-    <label class="explodeButtons">
-        {{#if roll.explode}}
-        <button class="defensiveContinuationRoll" data-roll-type="open" data-actor-id="{{actor._id}}"> {{localize "abfalter.dialogs.openRoll"}} </button>
-        {{/if}}
-        {{#if roll.fumble}}
-        <button class="defensiveContinuationRoll" data-roll-type="fumble" data-actor-id="{{actor._id}}"> {{localize "abfalter.dialogs.fumbleSeverity2"}} </button>
-        {{/if}}
-    </label>
-    {{/each}}
-</div>
+    {{/ifEquals}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollNote.hbs" note=defenseDetails.note view=basicInfo.view noteTitle="abfalter.rollCard.defenseNote"}}
+</article>

@@ -1,0 +1,6 @@
+{{#if armorType}}
+<div class="rcStats">
+    <div><small>{{localize "abfalter.at"}}</small>
+        <b>{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=armorValue hidden=view.hideArmor}} {{localize (concat "abfalter." armorType)}}</b></div>
+</div>
+{{/if}}

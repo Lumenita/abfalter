@@ -1,0 +1,11 @@
+{{#if defender.portrait}}<img class="rcPortrait {{#if defender.view.hidePicture}}gm-only abfPrivate{{/if}}" src="{{defender.portrait}}" alt="">{{/if}}
+<div class="rcIdentity">
+    <strong class="rcName">{{> "systems/abfalter/templates/dialogues/partials/rollValue.hbs" value=defender.name hidden=defender.view.hideName placeholder=(localize "abfalter.unknown")}}</strong>
+    {{#if defender.shieldId}}
+    <div class="rcSub {{#if defender.view.hideAction}}gm-only abfPrivate{{/if}}">{{localize "abfalter.rollCard.shieldDefense"}}</div>
+    {{else}}
+    {{#if defender.defenseName}}
+    <div class="rcSub {{#if defender.view.hideLabel}}gm-only abfPrivate{{/if}}">{{defender.defenseName}}</div>
+    {{/if}}
+    {{/if}}
+</div>

@@ -1,8 +1,15 @@
+import { attackTotals, bindAttackModifiers } from "./diceHelpers/attack-modifiers.js";
 import { weaponProfiles, ammoMode, ammoStats, ammoCost, ammoRequirement, profileUsesAmmo, resolvedAttack, spendWeaponAmmo, loadedCount } from "./utilities/weapon-system.js";
 import { createRoll, performOpenRoll, performFumbleRoll } from "./diceHelpers/dice-roll-engine.js";
-import { createAttackWorkflow, finalizeDefenseMessage, createEffectResolutionMessage } from "./diceHelpers/combat-workflow.js";
+import { createAttackWorkflow, finalizeDefenseMessage, createEffectResolutionMessage, renderEffectResolution } from "./diceHelpers/combat-workflow.js";
 export { finalizeDefenseMessage, updateResolveDamagePreview, resolveApplyDamageToActors } from "./diceHelpers/combat-workflow.js";
-import { abfalterSettingsKeys } from "./utilities/abfalterSettings.js";
+import { abfalterSettingsKeys, rollHeader, rollVisibility } from "./utilities/abfalterSettings.js";
+import { spellGrades } from "./utilities/spell-system.js";
+import { createHealingResolutionMessage, healingTargets } from "./diceHelpers/healing-workflow.js";
+import { spellMaintenanceData } from "./utilities/spell-maintenance.js";
+import { createSupernaturalShield, createShieldDefenseControl, defenseShields, shieldDefenseType } from "./utilities/supernatural-shield.js";
+export { createHealingResolutionMessage, resolveApplyHealingToActors } from "./diceHelpers/healing-workflow.js";
+import { metaMagicRanks, metaMagicSelection, metaMagicExtra, metaMagicPreferences, metaMagicPreferenceUpdate, metaMagicCastCost, bindSpellToggle, createMetaMagicControls, createDefenseExpertiseControl, defenseExpertiseValue, createDefinedProjectionControl, definedProjectionChoice, definedProjectionFormula } from "./utilities/spell-metamagic.js";
 
 const diceDialogV2 = class extends foundry.applications.api.DialogV2 {
     #onRenderCallback;
@@ -207,7 +214,11 @@ async function characteristicRoll({actor, rollDetails}) {
         userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
     };
 
-    const content = await foundry.applications.handlebars.renderTemplate(template, { rollResult: rollResult, label: rollDetails.chaLabel, formula: finalFormula, basicInfo: basicInfo });
+    const content = await foundry.applications.handlebars.renderTemplate(template, {
+        rollResult, label: rollDetails.chaLabel, formula: finalFormula, basicInfo,
+        opposed: rollDetails.chaLabel?.startsWith(game.i18n.localize("abfalter.opposed") + " "),
+        view: rollVisibility(actor, "characteristic")
+    });
     const chatData = {
         user: game.user.id,
         speaker: ChatMessage.getSpeaker({ actor: actor }),
@@ -369,7 +380,10 @@ async function resistanceRoll({actor, rollDetails}) {
         userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
     };
 
-    const content = await foundry.applications.handlebars.renderTemplate(template, { rollResult: rollResult, label: rollDetails.resLabel, formula: finalFormula, basicInfo: basicInfo });
+    const content = await foundry.applications.handlebars.renderTemplate(template, {
+        rollResult, label: rollDetails.resLabel, formula: finalFormula, basicInfo,
+        view: rollVisibility(actor, "resistance")
+    });
     const chatData = {
         user: game.user.id,
         speaker: ChatMessage.getSpeaker({ actorData: actor }),
@@ -526,7 +540,7 @@ async function secondaryRoll({actor, secondaryDetails}) {
     const template = "systems/abfalter/templates/dialogues/diceRolls/secondaryAbilityRoll.hbs"
     let fumbleRange = actor.system.fumleRange.final;
     let openRange = actor.system.rollRange.final;
-    let isPredetermined = false;
+    let isPredetermined = secondaryDetails.isPredetermined === true;
     let secondName = secondaryDetails.label;
     let num = 0;
 
@@ -544,11 +558,7 @@ async function secondaryRoll({actor, secondaryDetails}) {
         fumble: rollResult.fumble, explode: rollResult.explode, color: rollResult.color, formula: secondaryDetails.formula, label: secondaryDetails.label,
     };
 
-    let basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
+    const basicInfo = rollHeader(actor, "secondary");
 
     const content = await foundry.applications.handlebars.renderTemplate(template, { 
         basicInfo,
@@ -641,6 +651,11 @@ async function summoningRoll({actor, secondaryDetails}) {
 export async function defensiveDialogue({actor, defLabel, value, weaponId}) {
     const template = "systems/abfalter/templates/dialogues/prompt/defense.hbs";
     let confirmed = false;
+    let defenseExpertise = 0;
+    let expertiseControl;
+    let shieldControl;
+    let definedControl;
+    let definedDefense = {value:0,cost:0};
     let finalValue = 0;
     let finalFormula = "";
     let fatigueUsed = 0;
@@ -747,9 +762,25 @@ export async function defensiveDialogue({actor, defLabel, value, weaponId}) {
         const fatigueValue = parseInt(html.querySelector('#fatigueDropdown')?.value ?? 0, 10);
         fatigueUsed = fatigueValue;
 
-        finalValue = defBaseValue + (fatigueValue * actor.system.settings.fatigueValue) + modifierValue + multDefPenalty;
+        shieldControl?.show(defenseType);
+        definedDefense = definedControl?.show(defenseType === "magic") ?? {value:0,cost:0};
+        defenseExpertise = expertiseControl?.(defenseType === "magic" && !definedDefense.value) ?? 0;
+        for (const id of ["modifierMod","fatigueDropdown","defNumberDropdown"]) {const el=html.querySelector(`#${id}`);if(el) el.disabled=!!definedDefense.value;}
+        if (definedDefense.value) {
+            fatigueUsed=0;
+            finalValue=definedDefense.value;
+            finalFormula=definedProjectionFormula(finalValue);
+            updateRollButtonLabel(dialog);
+            const button=dialog.element?.querySelector('[data-action="roll"]');
+            if(button) button.disabled=definedDefense.cost>spellCastingResources(actor).zeon;
+            return;
+        }
+        const rollButton=dialog.element?.querySelector('[data-action="roll"]');
+        if(rollButton) rollButton.disabled=false;
+        finalValue = defenseExpertise + defBaseValue + (fatigueValue * actor.system.settings.fatigueValue) + modifierValue + multDefPenalty;
         finalFormula = `${defBaseValue}(${game.i18n.localize("abfalter.value")}) + ${fatigueValue * actor.system.settings.fatigueValue}(${game.i18n.localize("abfalter.fatigue")}) + ${modifierValue}(${game.i18n.localize("abfalter.mod")}) + ${multDefPenalty}(${game.i18n.localize("abfalter.multipleDef")})`;
 
+        if(defenseExpertise) finalFormula += ` + ${defenseExpertise}(Defensive Expertise)`;
         updateRollButtonLabel(dialog);
     };
     const updateRollButtonLabel = (dialog) => {
@@ -795,7 +826,10 @@ export async function defensiveDialogue({actor, defLabel, value, weaponId}) {
         ],
         onRender: async (html, dialogInstance) => {
             // Core
+            shieldControl = createShieldDefenseControl(html, actor);
             const modifierInput = html.querySelector('#modifierMod');
+            expertiseControl = createDefenseExpertiseControl(html,actor,modifierInput.closest('label'),()=>updateFinalValue(html,dialogInstance));
+            definedControl = createDefinedProjectionControl(actor,modifierInput.closest('label'),()=>updateFinalValue(html,dialogInstance));
             const fatigueDropdown = html.querySelector('#fatigueDropdown');
             const defNumberDropdown = html.querySelector('#defNumberDropdown');
             const armorDropdown = html.querySelector('#armorDropdown');
@@ -917,7 +951,26 @@ export async function defensiveDialogue({actor, defLabel, value, weaponId}) {
         },
         onClose: async (html) => {
             if (!confirmed) return;
-            await actor.update({ 
+            const shieldSelection = shieldControl.selection(defenseType);
+            if (!shieldSelection) {
+                ui.notifications.warn(game.i18n.localize("abfalter.supernaturalShield.unavailable"));
+                return;
+            }
+            const metaUpdate = {};
+            if (shieldSelection.shieldId || defenseShields(actor, defenseType).length) {
+                metaUpdate[`flags.abfalter.defenseShields.${shieldDefenseType(defenseType)}`] = shieldSelection.shieldId ?? "";
+            }
+            if (defenseType === "magic" && definedDefense.value) {
+                const current=definedProjectionChoice(actor,definedDefense.value);
+                if (current.value!==definedDefense.value || current.cost>spellCastingResources(actor).zeon) {ui.notifications.warn("Insufficient Zeon or ranks for Defined Magic Projection.");return;}
+                metaUpdate["system.zeon.value"]=spellCastingResources(actor).zeon-current.cost;
+            } else if (defenseType === "magic" && metaMagicRanks(actor).defense) {
+                if(defenseExpertiseValue(actor,defenseExpertise)!==defenseExpertise) {ui.notifications.warn("Insufficient Zeon for Defensive Expertise.");return;}
+                metaUpdate["flags.abfalter.spellMetaMagic"]={...metaMagicPreferences(actor),defense:defenseExpertise};
+                if(defenseExpertise) metaUpdate["system.zeon.value"]=spellCastingResources(actor).zeon-defenseExpertise;
+            }
+            await actor.update({
+                ...metaUpdate,
                 "system.fatigue.value": Math.floor(actor.system.fatigue.value - fatigueUsed)
             });
 
@@ -932,9 +985,11 @@ export async function defensiveDialogue({actor, defLabel, value, weaponId}) {
             }
         
             const defenseDetails = {
+                ...shieldSelection,
                 baseValue: defBaseValue,
                 finalValue: finalValue,
                 formula: finalFormula,
+                isPredetermined: !!definedDefense.value,
                 defenseType: defenseType,
                 defLabel: defLabel,
                 selectedAT: selectedArmorTag,
@@ -968,11 +1023,12 @@ async function defenseRoll({actor, defenseDetails}) {
             : profiles[defenseDetails.profileIndex];
         isPredetermined = profile?.properties?.predetermined?.bool ?? false;
         actionName = weapon.name;
+        defenseDetails.note = profile?.properties?.note?.bool ? profile.chatNote : "";
         defenseName = defenseDetails.defLabel == "weaponBlock" ? `${profile?.name ?? "Standard Defense"} ${game.i18n.localize("abfalter.block")}` : `${profile?.name ?? "Standard Defense"} ${game.i18n.localize("abfalter.dodge")}`;
     } else {
         openRange = actor.system.rollRange.final;
         fumbleRange = actor.system.fumleRange.final;
-        isPredetermined = false;
+        isPredetermined = defenseDetails.defenseType === "magic" && defenseDetails.isPredetermined === true;
         actionName = `${game.i18n.localize("abfalter." + defenseDetails.defenseType)}`;
         if (defenseDetails.defenseType == "unarmed") {
             defenseName = defenseDetails.defLabel == "unarmedBlock" ? `${game.i18n.localize("abfalter.unarmed")} ${game.i18n.localize("abfalter.block")}` : `${game.i18n.localize("abfalter.unarmed")} ${game.i18n.localize("abfalter.dodge")}`
@@ -1014,11 +1070,7 @@ async function defenseRoll({actor, defenseDetails}) {
         fumble: rollResult.fumble, explode: rollResult.explode, color: rollResult.color, formula: defenseDetails.formula, label: defenseDetails.label,
     };
 
-    let basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
+    const basicInfo = rollHeader(actor, "def");
 
     const content = await foundry.applications.handlebars.renderTemplate(template, { 
         basicInfo,
@@ -1097,18 +1149,16 @@ export async function defensiveContinuationRoll(msg) {
  */
 export async function matrixAttackDialogue({actor, matrixInfo}) {
     const template = "systems/abfalter/templates/dialogues/prompt/offensivePsychic.hbs";
+    const isMagic = matrixInfo.type === "magic";
     let confirmed = false;
-    let baseValue = actor.system.toggles.psychicModuleStatus ? actor.system.pproj.atkModule : actor.system.pproj.finalOff;
-    let bonusProj = matrixInfo.projBonus;
-    let baseDmg = matrixInfo.dmg;
-    let baseAtPen = matrixInfo.atPen;
+    let baseValue = isMagic ? spellProjectionValue(actor, matrixInfo.projection) : actor.system.toggles.psychicModuleStatus ? actor.system.pproj.atkModule : actor.system.pproj.finalOff;
+    let bonusProj = Number(matrixInfo.projBonus) || 0;
+    let adjustments;
     let finalValue = 0;
     let finalFormula = "";
-    let finalDmg = baseDmg;
-    let finalAtPen = baseAtPen;
     let ppSpent = 0;
     let selectedAimTarget = "";
-    let isPrecision = actor.system.autoCombat.precisionMatrix === true;
+    let isPrecision = isMagic ? matrixInfo.metaMagic?.accuracy === true : actor.system.autoCombat.precisionMatrix === true;
     const damageTypes = Array.isArray(matrixInfo.dmgTypeList) ? matrixInfo.dmgTypeList : [];
     const favoriteDamageType = matrixInfo.favDmgType ?? "";
     let selectedDmgType = damageTypes.includes(favoriteDamageType) ? favoriteDamageType : damageTypes[0] ?? "";
@@ -1116,7 +1166,7 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
         ui.notifications.warn(game.i18n.localize("abfalter.noDamageType"));
         return;
     }
-    const htmlContent = await foundry.applications.handlebars.renderTemplate(template);
+    const htmlContent = await foundry.applications.handlebars.renderTemplate(template, { isMagic });
     // Get Target Token & Prepare Combat Workflow
     let selectedTargetIds = Array.from(game.user.targets).filter(t => t?.actor).map(t => t.id);
     let targetHookId = null;
@@ -1141,6 +1191,10 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
     const syncSelectedTargets = (htmlRoot) => {
         selectedTargetIds = getCurrentSelectedTargetIds();
         renderSelectedTargets(htmlRoot);
+        if (isMagic) {
+            const rollButton = htmlRoot.querySelector('button[data-action="roll"]');
+            if (rollButton) rollButton.disabled = selectedTargetIds.length === 0;
+        }
     };
     const clearOptions = (el) => {
         if (el) el.innerHTML = "";
@@ -1168,39 +1222,37 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
 
         if (rollButton) {
             rollButton.textContent = `${game.i18n.localize("abfalter.dialogs.roll")}: ${finalValue}`;
+            if (isMagic) rollButton.disabled = selectedTargetIds.length === 0;
         }
 
         //rollButton.disabled = isMatrixRoll && (potentialSpent < 10 || !selectedMatrixId);
-    };
-    const updateDamageAndAtPen = html => {
-        const dmgModifier = Number(html.querySelector("#dmgMod")?.value) || 0;
-        const atPenModifier = Number(html.querySelector("#atPenMod")?.value) || 0;
-        finalDmg = baseDmg + dmgModifier;
-        finalAtPen = baseAtPen + atPenModifier;
-        const dmgFinalValue = html.querySelector("#dmgFinalValue");
-        const atPenFinalValue = html.querySelector("#atPenFinalValue");
-        if (dmgFinalValue) { dmgFinalValue.textContent = String(finalDmg); }
-        if (atPenFinalValue) { atPenFinalValue.textContent = String(finalAtPen); }
     };
     const updateFinalValue = (html, dialog) => {
         const modifierValue = Number(html.querySelector('#modifierMod')?.value) || 0;
         const selectedModifier = Number(html.querySelector('#modifierSelect')?.value) || 0;
         const selectedPenalty = parseInt(html.querySelector('#directedAtkDropdown option:checked')?.dataset.penalty ?? 0, 10);
+        if (isMagic && matrixInfo.metaMagic?.defined) {
+            finalValue = matrixInfo.metaMagic.defined;
+            finalFormula = definedProjectionFormula(finalValue);
+            selectedAimTarget = "none";
+            updateRollButtonLabel(dialog);
+            return;
+        }
 
-        ppSpent = Number(html.querySelector('#ppDropdown')?.value) || 0;
+        ppSpent = isMagic ? 0 : Number(html.querySelector('#ppDropdown')?.value) || 0;
+        const ppBonus = isMagic ? 0 : ppSpent * actor.system.psySettings.projPPValueFinal;
 
         finalValue =
             baseValue +
             bonusProj +
-            (ppSpent * actor.system.psySettings.projPPValueFinal) +
+            ppBonus +
             modifierValue +
             selectedPenalty +
             selectedModifier;
 
         finalFormula =
-            `${baseValue}(${game.i18n.localize("abfalter.potential")}) + ` +
-            `${bonusProj}(${game.i18n.localize("abfalter.matrixBonus")}) + ` +
-            `${ppSpent * actor.system.psySettings.projPPValueFinal}(${game.i18n.localize("abfalter.pp")}) + ` +
+            `${baseValue}(${game.i18n.localize(isMagic ? "abfalter.mproj" : "abfalter.potential")}) + ` +
+            (isMagic ? (bonusProj ? `${bonusProj}(Offensive Expertise) + ` : "") : `${bonusProj}(${game.i18n.localize("abfalter.matrixBonus")}) + ${ppBonus}(${game.i18n.localize("abfalter.pp")}) + `) +
             `${modifierValue}(${game.i18n.localize("abfalter.mod")}) + ` +
             `${selectedPenalty}(${game.i18n.localize("abfalter.aim")}) + ` +
             `${selectedModifier}(${game.i18n.localize("abfalter.action")})`;
@@ -1210,7 +1262,7 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
 
     const dialog = new diceDialogV2({
         window: {
-            title: `${actor.name} - ${game.i18n.localize('abfalter.psyProj')}`
+            title: `${actor.name} - ${isMagic ? matrixInfo.name : game.i18n.localize('abfalter.psyProj')}`
         },
         position: {
             width: 400,
@@ -1243,12 +1295,12 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
             const precisionMatrixToggle = html.querySelector("#precisionMatrixToggle");
             const precisionModeLabel = html.querySelector("#precisionModeLabel");
             const atkInfo = html.querySelector("#atkInfo");
-            const dmgModInput = html.querySelector("#dmgMod");
-            const atPenModInput = html.querySelector("#atPenMod");
+            adjustments = bindAttackModifiers(html);
+            adjustments.setBase(matrixInfo);
             const ppDropdown = html.querySelector('#ppDropdown');
             const damageTypeDropdown = html.querySelector("#damageTypeDropdown");
-            const ppMax = actor.system.psySettings.projMaxPPFinal;
-            const availablePP = actor.system.psychicPoint.value;
+            const ppMax = isMagic ? 0 : actor.system.psySettings.projMaxPPFinal;
+            const availablePP = isMagic ? 0 : actor.system.psychicPoint.value;
             const directedAtk = [
                 { tag: 'none', name: game.i18n.localize('abfalter.none'), penalty: 0 },
                 { tag: 'head', name: game.i18n.localize('abfalter.head'), penalty: -60 },
@@ -1363,7 +1415,7 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
                 if (bonusProj !== 0) {
                     infoParts.push(`Proj Bonus: ${bonusProj}`);
                 }
-                infoParts.push(`Dmg: ${baseDmg}`, `AT Pen: ${baseAtPen}`);
+                if (matrixInfo.mechanics?.ignoresAT) infoParts.push(game.i18n.localize("abfalter.rollCard.ignoresArmor"));
                 atkInfo.textContent = infoParts.join(" · ");
             };
 
@@ -1375,8 +1427,6 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
                 selectedAimTarget = ev.currentTarget.value;
                 updateFinalValue(html, dialogInstance);
             });
-            dmgModInput?.addEventListener("input", () => { updateDamageAndAtPen(html) });
-            atPenModInput?.addEventListener("input", () => { updateDamageAndAtPen(html) });
             damageTypeDropdown?.addEventListener("change", event => {
                 selectedDmgType = event.currentTarget.value ?? "";
             });
@@ -1393,8 +1443,11 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
             updatePrecisionToggleDisplay();
             populateDirectedAtkDropdown();
             populateDamageTypeDropdown();
+            if (isMagic && matrixInfo.metaMagic?.defined) {
+                for (const el of [modifierInput,modifierSelect,directedAtkDropdown]) if(el) el.disabled=true;
+                directedAtkDropdown.value="none";
+            }
             updateAtkInfo();
-            updateDamageAndAtPen(html);
             updateFinalValue(html, dialogInstance);
             syncSelectedTargets(html);
             targetHookId = Hooks.on("targetToken", (user, token, targeted) => {
@@ -1407,9 +1460,14 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
                 Hooks.off("targetToken", targetHookId);
                 targetHookId = null;
             }
+            if (isMagic) pendingSpellTargets.delete(matrixInfo.spellMessageId);
             if (!confirmed) return;
+            if (isMagic) {
+                selectedTargetIds = getCurrentSelectedTargetIds();
+                if (!canResolveSpellCard(matrixInfo.spellMessageId, selectedTargetIds)) return;
+            }
 
-            await actor.update({ 
+            if (!isMagic) await actor.update({
                 "system.psychicPoint.value": Math.max(0, actor.system.psychicPoint.value - ppSpent),
                 "system.autoCombat.precisionMatrix": isPrecision
             });
@@ -1418,30 +1476,38 @@ export async function matrixAttackDialogue({actor, matrixInfo}) {
             const workflow = createAttackWorkflow(actor, selectedTargetIds);
 
             const attackDetails = {
-                actionName: `${game.i18n.localize("abfalter.psychic")}`,
+                actionName: game.i18n.localize(isMagic ? "abfalter.magic" : "abfalter.psychic"),
                 label: matrixInfo.name,
 
-                attackType: "psychic",
+                attackType: isMagic ? "magic" : "psychic",
                 deliveryType: "projection",
 
                 base: baseValue,
                 value: finalValue, 
                 formula: finalFormula,
-                dmg: finalDmg,
+                ...adjustments.totals(),
                 dmgType: selectedDmgType,
-                atPen: finalAtPen,
                 target: selectedAimTarget,
 
                 openRange: actor.system.rollRange.final,
                 fumbleRange: actor.system.fumleRange.final,
-                isPredetermined: false,
+                isPredetermined: isMagic && !!matrixInfo.metaMagic?.defined,
 
                 ammoName: "",
                 hasNote: false,
                 note: ""
             };
-            await finishPotentialMatrixMessage(matrixInfo.potentialMsgId);
-            await offensiveRoll({actor, attackDetails, workflow});
+            if (isMagic) {
+                Object.assign(attackDetails, {
+                    spellId: matrixInfo.spellId, spellGrade: matrixInfo.grade, metaMagic:matrixInfo.metaMagic,
+                    isFired: matrixInfo.isFired, isInvisible: matrixInfo.isInvisible,
+                    ...matrixInfo.mechanics
+                });
+                await resolveSpellCard(matrixInfo.spellMessageId, () => offensiveRoll({actor, attackDetails, workflow}));
+            } else {
+                await finishPotentialMatrixMessage(matrixInfo.potentialMsgId);
+                await offensiveRoll({actor, attackDetails, workflow});
+            }
         }
     });
     dialog.render({ force: true });
@@ -1621,6 +1687,8 @@ export async function potentialDialogue({ actor, mode }) {
             : psychicMatrices[0]?.id ?? null
         : null;
     let isInitialMatrixPopulation = true;
+    let createShield = true;
+    let maintainShield = true;
 
     let potentialSpent = isMatrixRoll ? remainingPotential >= 10 ? remainingPotential : 0 : 0;
     let baseValue  = isMatrixRoll ? potentialSpent : maximumPotential;
@@ -1724,6 +1792,12 @@ export async function potentialDialogue({ actor, mode }) {
             const remainingPotentialDisplay = html.querySelector("#remainingPotential");
             const bonusPotentialDisplay = html.querySelector("#bonusPotential");
             const bonusMatrixDisplay = html.querySelector("#bonusPotMatrix");
+            const createShieldRow = html.querySelector("#matrixCreateShieldRow");
+            const maintainShieldRow = html.querySelector("#matrixMaintainShieldRow");
+            const createShieldInput = html.querySelector("#matrixCreateShield");
+            const maintainShieldInput = html.querySelector("#matrixMaintainShield");
+            createShieldInput?.addEventListener("change", () => { createShield = createShieldInput.checked; });
+            maintainShieldInput?.addEventListener("change", () => { maintainShield = maintainShieldInput.checked; });
             const ppMax = actor.system.psySettings.potMaxPPFinal;
             const availablePP = actor.system.psychicPoint.value;
 
@@ -1794,6 +1868,10 @@ export async function potentialDialogue({ actor, mode }) {
             const updateMatrixBonus = () => {
                 const selectedMatrix = getSelectedMatrix();
                 matrixBonus = Number(selectedMatrix?.finalPot) || 0;
+                const matrix = actor.items.get(selectedMatrixId);
+                const isShield = selectedMatrix?.type === "shield";
+                if (createShieldRow) createShieldRow.style.display = isShield ? "" : "none";
+                if (maintainShieldRow) maintainShieldRow.style.display = isShield && matrix?.system.maint === "Yes" ? "" : "none";
 
                 if (bonusMatrixDisplay) { 
                     bonusMatrixDisplay.value = matrixBonus;
@@ -1954,10 +2032,13 @@ export async function potentialDialogue({ actor, mode }) {
                 let rollType = "complex"
                 let matrixDetails = {
                     matrixId: selectedMatrix.id,
+                    actorUuid: actor.uuid,
                     name: selectedMatrix.name,
                     tag: selectedMatrix.system.descTag,
                     desc: selectedMatrix.system.description,
                     type: selectedMatrix.system.type,
+                    createShield: selectedMatrix.system.type === "shield" && createShield,
+                    maintainShield: selectedMatrix.system.type === "shield" && selectedMatrix.system.maint === "Yes" && maintainShield,
                     img: selectedMatrix.img,
                     resolved: false,
                     potInfo: potString
@@ -2019,11 +2100,7 @@ async function potentialRoll({actor, rollDetails, matrixDetails, rollType}) {
         }
     }
 
-    let basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
+    const basicInfo = rollHeader(actor, isMatrixRoll ? "matrix" : "potential");
 
     const content = await foundry.applications.handlebars.renderTemplate(template, {
         matrixResolution, 
@@ -2136,6 +2213,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
     let chosenMatrixId = "";
     let chosenLevel = null;
     let chosenDamageType = "";
+    let adjustments;
     let ppSpent = 0;
     let actionModifier = 0;
     let manualModifier = 0;
@@ -2193,12 +2271,13 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
             description: effect.description ?? "",
             projBonus: Number(effect.projAdditional ?? 0) +
                 (type === "effect" ? Number(matrix.system.effectAddProjFinal ?? 0) : 0),
-            damage: Number(effect.dmgValueFinal ?? effect.dmgValue ?? 0),
+            dmg: Number(effect.dmgValueFinal ?? effect.dmgValue ?? 0),
             atPen: Number(effect.atPenFinal ?? effect.atPen ?? 0),
             damageTypes: enabledTypes(effect.dmgType),
             resValue: Number(effect.resValueFinal ?? effect.resValue ?? 0),
             resistanceTypes: enabledTypes(effect.resType, false),
             useAT: Boolean(matrix.system.effectUseAT ?? matrix.system.useAT ?? false),
+            atLabel: matrix.system.effectWhichAT,
             resOnFailedProj: matrix.system.effectFailedProj === true,
             failedProjResBonus: Number(matrix.system.effectFailedBonus) || 0,
             useImmunity: matrix.system.effectImmunities === true,
@@ -2234,6 +2313,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
             if (chosenLevel !== null) levelSelect.value = String(chosenLevel);
         }
         const selectedEffect = getEffect();
+        adjustments.setBase(selectedEffect?.matrixType === "attack" ? selectedEffect : null);
         const damageSelect = root.querySelector("#projectionDamageType");
         const damageRow = root.querySelector("#projectionDamageTypeRow");
         const activeTypes = selectedEffect?.matrixType === "attack" ? selectedEffect.damageTypes : [];
@@ -2256,7 +2336,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
         root.querySelector("#projectionMatrixInfo").textContent = parts.join(" · ");
         const selectedTargets = Array.from(game.user.targets).filter(t => t?.actor);
         root.querySelector("#projectionTargetSummary").textContent =
-            `${game.i18n.localize("abfalter.target")}: ${selectedTargets.length ? selectedTargets.map(t => t.name).join(", ") : game.i18n.localize("abfalter.none")}`;
+            `${game.i18n.localize("abfalter.targets")}: ${selectedTargets.length ? selectedTargets.map(t => t.name).join(", ") : game.i18n.localize("abfalter.none")}`;
         const button = dialog.element?.querySelector('[data-action="roll"]');
         if (button) {
             button.textContent = `${game.i18n.localize("abfalter.dialogs.roll")}: ${finalValue}`;
@@ -2275,6 +2355,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
                 callback: () => { confirmed = false; return "cancel"; } }
         ],
         onRender: (root, dialogInstance) => {
+            adjustments = bindAttackModifiers(root);
             const modeSelect = root.querySelector("#projectionMode");
             const matrixSelect = root.querySelector("#projectionMatrix");
             const populateMatrices = () => {
@@ -2358,7 +2439,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
             ].join(" + ");
             const label = chosen ? `${chosen.matrixName} (${chosen.level})` : game.i18n.localize("abfalter.genericProjection");
             await psychicProjectionRoll({
-                actor, chosen, chosenDamageType, baseValue, finalValue, formula, label, ppSpent
+                actor, chosen, chosenDamageType, baseValue, finalValue, formula, label, ppSpent, modifiers: adjustments.modifiers()
             });
         }
     });
@@ -2370,7 +2451,7 @@ export async function psychicProjectionDialogue({ actor, value } = {}) {
  * Attack -> offensive roll.
  * Effect -> seconary roll.
  */
-async function psychicProjectionRoll({actor, chosen, chosenDamageType, baseValue, finalValue, formula, label, ppSpent}) {
+async function psychicProjectionRoll({actor, chosen, chosenDamageType, baseValue, finalValue, formula, label, ppSpent, modifiers}) {
     const common = {
         base: baseValue, value: finalValue, formula, label,
         openRange: actor.system.rollRange.final,
@@ -2397,7 +2478,7 @@ async function psychicProjectionRoll({actor, chosen, chosenDamageType, baseValue
             ...common,
             actionName: game.i18n.localize("abfalter.psychic"),
             attackType: "psychic", deliveryType: "projection",
-            dmg: chosen.damage, atPen: chosen.atPen,
+            ...attackTotals(chosen, modifiers),
             dmgType: chosenDamageType || chosen.damageTypes[0] || "ENE",
             target: "none", ammoName: "", hasNote: false, note: ""
         }});
@@ -2407,7 +2488,7 @@ async function psychicProjectionRoll({actor, chosen, chosenDamageType, baseValue
         actionName: game.i18n.localize("abfalter.psychic"),
         effectType: "psychic", useProj: true,
         resValue: chosen.resValue, resTypeList: chosen.resistanceTypes,
-        useAT: chosen.useAT, atLabel: "", isFired: false, isInvisible: false,
+        useAT: chosen.useAT, atLabel: chosen.atLabel, isFired: false, isInvisible: false,
         description: chosen.description, resOnFailedProj: chosen.resOnFailedProj,
         failedProjResBonus: chosen.failedProjResBonus, useImmunity: chosen.useImmunity,
         immunityType: chosen.immunityType,
@@ -2416,16 +2497,637 @@ async function psychicProjectionRoll({actor, chosen, chosenDamageType, baseValue
 
 
 
-/** Temporary magic-projection prompt. Uses the secondary-style d100 chat flow. TODO */
-export function magicProjectionDialogue({ actor, value }) {
-    return secondaryDialogue({ actor, value, label: game.i18n.localize("abfalter.offMagicProj") });
+// Spell casting posts a snapshot of the selected grade before any target rolls.
+// Attack and Effect use the same resolution dialogs as psychic matrices.
+const pendingSpellTargets = new Set();
+const resolvingSpellCards = new Set();
+const castingSpellActors = new Set();
+const spellCastingModes = ["regular", "innate", "unrestricted"];
+
+function spellProjectionValue(actor, projection) {
+    const {mproj, toggles} = actor.system;
+    if (String(projection).toLowerCase() === "defensive") {
+        return Number(toggles.magicDefModule ? (toggles.magicDodgeModule ? mproj.dodModule : mproj.defModule) : mproj.finalDefensive) || 0;
+    }
+    return Number(toggles.magicAtkModule ? mproj.atkModule : mproj.finalOffensive) || 0;
 }
 
-/** Dedicated temporary Magic Projection execution path; replace with Mystic attack rules later. TODO */
-async function magicProjectionRoll({actor, secondaryDetails}) {
-    return secondaryRoll({actor, secondaryDetails: {...secondaryDetails}});
+
+function spellGradeLabel(key) {
+    return game.i18n.localize(key === "intermediate" ? "abfalter.spellCastGradeIntermediate" : `abfalter.${key}`);
 }
 
+function spellCastData(item, gradeKey) {
+    const system = item.system;
+    const grade = system[gradeKey];
+    const type = system.rollType ?? "basic";
+    const number = value => Number(value) || 0;
+    const enabled = values => Object.entries(values ?? {}).filter(([,value]) => value).map(([key]) => key);
+    const dmgTypeList = enabled(grade.dmgType).map(key => key.toUpperCase());
+    const resTypeList = enabled(grade.resType);
+    return {
+        spellId: item.id, name: item.name, img: item.img, grade: gradeKey,
+        gradeLabel: spellGradeLabel(gradeKey), type, typeLabel: game.i18n.localize(`abfalter.${type}`),
+        path: system.path, level: system.level, classification: system.type, action: system.action,
+        projection: system.projection, description: system.description, gradeDescription: grade.rollDesc,
+        intReq: number(grade.intReq), zeonCost: number(grade.zeonCost), maint: number(grade.maint), maintType: system.maintType,
+        dmg: number(grade.dmgValueFinal ?? grade.dmgValue), atPen: number(grade.atPenFinal ?? grade.atPen), dmgTypeList,
+        resValue: number(grade.resValueFinal ?? grade.resValue), resTypeList,
+        shield: number(grade.shieldValueFinal ?? grade.shieldValue),
+        heal: number(grade.healValueFinal ?? grade.healValue), healingMode: system.mechanics?.healingMode ?? "fixed",
+        healingPercent: number(grade.mechanics?.healingPercent),
+        useProj: system.effectUseProj === true, useAT: system.effectUseAT === true, atLabel: system.effectWhichAT,
+        resistanceATMultiplier: number(grade.mechanics?.resistanceATMultiplier),
+        isFired: system.isFired === true, isInvisible: system.isInvisible === true,
+        mechanics: {
+            canDamageEnergy: system.mechanics?.canDamageEnergy !== false,
+            canClash: system.mechanics?.canClash !== false,
+            ignoresAT: system.mechanics?.ignoresAT === true,
+            automaticCritical: system.mechanics?.automaticCritical === true,
+            criticalBonus: number(grade.mechanics?.criticalBonus),
+            impact: system.mechanics?.impact === true,
+            impactStrength: number(grade.mechanics?.impactStrength),
+            trapping: system.mechanics?.trapping === true,
+            trappingStrength: number(grade.mechanics?.trappingStrength),
+            trappingFortitude: number(grade.mechanics?.trappingFortitude)
+        },
+        isAttack: type === "attack", isEffect: type === "effect", isShield: type === "shield", isHealing: type === "healing",
+        requiresTargets: ["attack", "effect", "healing"].includes(type), resolved: false
+    };
+}
+
+function spellCastSummary(data) {
+    const l = key => game.i18n.localize(`abfalter.${key}`);
+    const locTypes = types => types.map(l).join(", ");
+    const defined = data.metaMagic?.defined ? ` · Defined Magic Projection: ${data.metaMagic.defined} (${data.metaMagic.definedCost} Zeon)` : "";
+    switch (data.type) {
+        case "attack": return `${l("damage")}: ${data.dmg} ${locTypes(data.dmgTypeList)} · ${l("atPen")}: ${data.mechanics.ignoresAT ? "—" : data.atPen}${data.metaMagic?.offense ? ` · +${data.metaMagic.offense} Projection` : ""}${data.metaMagic?.accuracy ? " · Mystic Accuracy" : ""}${data.metaMagic?.energy ? " · Energy Control" : ""}${defined}`;
+        case "effect": return `${l("resistance")}: ${data.resValue} · ${locTypes(data.resTypeList)} · ${l("mproj")}: ${data.useProj ? data.projection : l("none")}${data.metaMagic?.pierce ? ` · Pierce Resistances +${data.metaMagic.pierce}/50%` : ""}${defined}`;
+        case "shield": return `${l("shield")} LP: ${data.shield}`;
+        case "healing": return `${l("healing")}: ${data.healingMode === "missingLPPercent" ? `${data.healingPercent}% missing LP` : `${data.heal} LP`}`;
+        default: return "";
+    }
+}
+
+function spellCastingResources(actor) {
+    const {maccu, zeon, stats} = actor.system;
+    return {
+        accumulated: Math.max(0, Number(maccu.actual) || 0),
+        zeon: Math.max(0, Number(zeon.value) || 0),
+        maxZeon: Math.max(0, Number(zeon.max) || 0),
+        intelligence: (Number(stats.Intelligence.final) || 0) + Number(metaMagicRanks(actor).maximize),
+        unlimited: metaMagicRanks(actor).unlimited,
+        innate: Math.max(0, Number(zeon.minnateFinal) || 0)
+    };
+}
+
+function spellGradeAvailable(item, gradeKey, mode, resources) {
+    const grade = item?.system?.[gradeKey];
+    if (!grade || !spellGrades.includes(gradeKey) || !spellCastingModes.includes(mode)) return false;
+    if (mode === "unrestricted") return true;
+    const cost = Number(grade.zeonCost);
+    if (!Number.isFinite(cost) || cost < 0) return false;
+    const intReq = Number(grade.intReq);
+    if (!Number.isFinite(intReq) || intReq > resources.intelligence) return false;
+    if (mode === "innate") return cost <= resources.innate;
+    return cost <= resources.accumulated && cost <= resources.zeon;
+}
+
+function spellCastingCost(mode, cost, resources, extra = 0, definedCost = 0) {
+    return metaMagicCastCost(mode, cost, extra, resources, definedCost);
+}
+
+function spellResourceWarning(cost) {
+    return (cost?.shortages ?? []).map(({key, missing}) =>
+        game.i18n.format("abfalter.spellCastInsufficient", {
+            resource: game.i18n.localize(`abfalter.${key}`), missing
+        })
+    ).join("\n");
+}
+
+function applySpellMetaMagic(data, choice) {
+    data.metaMagic = choice;
+    data.atPen += choice.penetration;
+    data.mechanics.canDamageEnergy ||= choice.energy;
+    return data;
+}
+
+function spellCastingModeLabel(mode) {
+    return game.i18n.localize(`abfalter.spellCastMode_${mode}`);
+}
+
+export async function castSpellDialogue({actor}) {
+    const ownedSpells = () => actor.items.filter(item => item.type === "spell").sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+    if (!ownedSpells().length) {
+        ui.notifications.warn(game.i18n.localize("abfalter.spellCastNoOwnedSpells"));
+        return;
+    }
+    const categories = ["all", "basic", "attack", "shield", "healing", "effect"].map(value => ({value, label: game.i18n.localize(`abfalter.${value}`)}));
+    const modes = spellCastingModes.map(value => ({value, label:spellCastingModeLabel(value)}));
+    const template = "systems/abfalter/templates/dialogues/prompt/castSpell.hbs";
+    const htmlContent = await foundry.applications.handlebars.renderTemplate(template, {
+        categories, modes
+    });
+    let selected = null;
+    let confirmed = false;
+    let renderSelection = null;
+    let maintainSpell = true;
+    let createShield = true;
+    const dialog = new diceDialogV2({
+        window: {title: `${actor.name} - ${game.i18n.localize("abfalter.castSpells")}`},
+        position: {width: 440}, content: htmlContent, classes: ["baseAbfalterV2"],
+        buttons: [
+            {action:"cast", label:game.i18n.localize("abfalter.cast"), default:true, callback: () => {confirmed = !!selected; return "cast";}},
+            {action:"cancel", label:game.i18n.localize("abfalter.dialogs.cancel"), callback: () => {confirmed = false; return "cancel";}}
+        ],
+        onRender: (html, dialogInstance) => {
+            const mode = html.querySelector("#spellCastMode");
+            const category = html.querySelector("#spellCastCategory");
+            const spell = html.querySelector("#spellCastSelection");
+            const grade = html.querySelector("#spellCastGrade");
+            const maintain = html.querySelector("#spellCastMaintain");
+            const maintainRow = html.querySelector("#spellCastMaintainRow");
+            const shieldToggle = html.querySelector("#spellCastCreateShield");
+            const shieldRow = html.querySelector("#spellCastCreateShieldRow");
+            if (!spellCastingModes.includes(mode.value)) mode.value = "regular";
+            const setText = (id, text) => {const el = html.querySelector(`#${id}`); if (el) el.textContent = text ?? "";};
+            const replaceOptions = (select, entries, previous) => {
+                select.replaceChildren();
+                for (const {value, label} of entries) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label;
+                    select.appendChild(option);
+                }
+                if (entries.some(entry => entry.value === previous)) select.value = previous;
+                else if (entries.length) select.value = entries[0].value;
+                select.disabled = !entries.length;
+            };
+            let metaControls;
+            const update = () => {
+                const resources = spellCastingResources(actor);
+                const item = actor.items.get(spell.value);
+                selected = item?.type === "spell" && spellGradeAvailable(item, grade.value, mode.value, resources) ? {id:item.id, grade:grade.value, mode:mode.value} : null;
+                renderSelection = {category:category.value, id:spell.value, grade:grade.value, mode:mode.value};
+                const data = selected ? spellCastData(item, grade.value) : null;
+                const meta = metaControls.show(data);
+                const cost = data ? spellCastingCost(mode.value, Math.max(0, data.zeonCost), resources, metaMagicExtra(meta), meta.definedCost) : null;
+                const canMaintain = Boolean(data && spellMaintenanceData(data));
+                maintainRow.hidden = !canMaintain;
+                maintainRow.style.display = canMaintain ? "" : "none";
+                maintain.disabled = !canMaintain;
+                const canCreateShield = Boolean(data?.isShield && data.shield > 0);
+                shieldRow.hidden = !canCreateShield;
+                shieldRow.style.display = canCreateShield ? "" : "none";
+                shieldToggle.disabled = !canCreateShield;
+                if (selected) {
+                    selected.meta = meta;
+                    selected.maintain = canMaintain && maintainSpell;
+                    selected.createShield = canCreateShield && createShield;
+                }
+                if (data) applySpellMetaMagic(data, meta);
+                if (cost && !cost.allowed) selected = null;
+                const l = key => game.i18n.localize(`abfalter.${key}`);
+                const summary = data ? spellCastSummary({...data, metaMagic: null}) : l("spellCastNoEligible");
+                const description = data?.gradeDescription?.trim() ?? "";
+                const inlineDescription = !summary && description.length <= 100 && !description.includes("\n");
+                setText("spellCastMechanics", inlineDescription ? description : summary);
+                setText("spellCastDescription", inlineDescription || description === summary ? "" : description);
+                setText("spellCastMaintenance", canMaintain ? `(${data.maint} ${l("zeon")} / ${l(data.maintType.toLowerCase())})` : "");
+
+                const balance = (current, spent) => spent > 0 ? `${current} \u2192 ${current - spent}` : "";
+                setText("spellCastAccumulated", cost?.allowed ? balance(resources.accumulated, cost.accumulationSpent) : "");
+                setText("spellCastZeon", cost?.allowed ? balance(resources.zeon, cost.zeonSpent) : "");
+                setText("spellCastRefund", cost?.allowed && cost.refund ? `(${l("spellCastRefund")} +${cost.refund})` : "");
+                setText("spellCastWarning", spellResourceWarning(cost));
+                const rollButton = dialogInstance.element.querySelector('button[data-action="cast"]');
+                if (rollButton) {
+                    rollButton.disabled = !selected;
+                    rollButton.textContent = `${game.i18n.localize("abfalter.cast")}${cost?.allowed && cost.zeonSpent ? `: ${cost.zeonSpent} ${l("zeon")}` : ""}`;
+                }
+            };
+            const filterGrades = (previous = grade.value) => {
+                const resources = spellCastingResources(actor);
+                const item = actor.items.get(spell.value);
+                replaceOptions(grade, spellGrades.filter(key => spellGradeAvailable(item, key, mode.value, resources)).map(value => ({value, label:spellGradeLabel(value)})), previous);
+                update();
+            };
+            const filter = (previous = spell.value, previousGrade = grade.value) => {
+                const resources = spellCastingResources(actor);
+                const eligible = ownedSpells().filter(item => (category.value === "all" || (item.system.rollType ?? "basic") === category.value) && spellGrades.some(key => spellGradeAvailable(item, key, mode.value, resources)));
+                replaceOptions(spell, eligible.map(item => ({value:item.id, label:item.name})), previous);
+                filterGrades(previousGrade);
+            };
+            metaControls = createMetaMagicControls(html, actor, html.querySelector("#spellCastResourcePreview"), update);
+            mode.addEventListener("change", () => filter());
+            category.addEventListener("change", () => filter());
+            spell.addEventListener("change", () => filterGrades());
+            grade.addEventListener("change", update);
+            bindSpellToggle(maintain, maintainSpell, active => { maintainSpell = active; update(); });
+            bindSpellToggle(shieldToggle, createShield, active => { createShield = active; update(); });
+            if (renderSelection) {
+                mode.value = renderSelection.mode;
+                category.value = renderSelection.category;
+                filter(renderSelection.id, renderSelection.grade);
+            } else filter();
+        },
+        onClose: async () => {
+            if (!confirmed || !selected) return;
+            const choice = selected;
+            confirmed = false;
+            if (castingSpellActors.has(actor.uuid)) {
+                ui.notifications.warn(game.i18n.localize("abfalter.spellCastBusy"));
+                return;
+            }
+            castingSpellActors.add(actor.uuid);
+            try {
+                // Recheck the current item and resources, not the values shown when the dialog opened.
+                const item = actor.items.get(choice.id);
+                const resources = spellCastingResources(actor);
+                if (item?.type !== "spell" || !spellGradeAvailable(item, choice.grade, choice.mode, resources)) {
+                    ui.notifications.warn(game.i18n.localize("abfalter.spellCastRequirementsChanged"));
+                    return;
+                }
+                const data = spellCastData(item, choice.grade);
+                const meta = metaMagicSelection(actor, data, choice.meta);
+                if (Object.keys(meta).some(key=>meta[key]!==choice.meta[key])) {ui.notifications.warn("Meta-Magic requirements changed.");return;}
+                const cost = spellCastingCost(choice.mode, Math.max(0, data.zeonCost), resources, metaMagicExtra(meta), meta.definedCost);
+                if (!cost.allowed) {ui.notifications.warn(spellResourceWarning(cost)); return;}
+                applySpellMetaMagic(data, meta);
+                data.metaMagicCost = metaMagicExtra(meta) + meta.definedCost;
+                data.zeonRefund = cost.refund;
+                data.totalZeonCost = cost.total;
+                data.castMode = choice.mode;
+                data.castModeLabel = spellCastingModeLabel(choice.mode);
+                data.zeonSpent = cost.zeonSpent;
+                data.accumulationSpent = cost.accumulationSpent;
+                data.summary = spellCastSummary(data);
+                data.actorUuid = actor.uuid;
+                data.sceneId = canvas.scene?.id ?? null;
+                const maintenance = choice.maintain ? spellMaintenanceData(data) : null;
+                if (choice.maintain && !maintenance) {
+                    ui.notifications.warn(game.i18n.localize("abfalter.spellCastRequirementsChanged"));
+                    return;
+                }
+                if (choice.createShield && (!data.isShield || data.shield <= 0)) {
+                    ui.notifications.warn(game.i18n.localize("abfalter.spellCastRequirementsChanged"));
+                    return;
+                }
+                const paths = Object.keys(cost.update);
+                let maintenanceItem, shieldItem;
+                if (paths.length) await actor.update(cost.update);
+                try {
+                    if (maintenance) {
+                        [maintenanceItem] = await actor.createEmbeddedDocuments("Item", [maintenance]);
+                        if (!maintenanceItem) throw new Error("Maintenance item was not created.");
+                        data.maintenanceCreated = true;
+                    }
+                    if (choice.createShield) {
+                        shieldItem = await createSupernaturalShield(actor, {
+                            name: data.name, img: data.img, sourceType: "magic",
+                            maintenanceId: maintenanceItem?.id ?? "", lp: data.shield,
+                            description: [data.description, data.gradeDescription].filter(Boolean).join("\n")
+                        });
+                        data.shieldCreated = true;
+                        data.shieldItemId = shieldItem.id;
+                    }
+                    if (!await spellCastingRoll({actor, data})) throw new Error("Spell casting message was not created.");
+                } catch (error) {
+                    if (shieldItem) {
+                        try {await actor.deleteEmbeddedDocuments("Item", [shieldItem.id], {abfalterShieldSync: true});}
+                        catch (cleanupError) {console.error("Abfalter | Shield rollback failed", cleanupError);}
+                    }
+                    if (maintenanceItem) {
+                        try {await actor.deleteEmbeddedDocuments("Item", [maintenanceItem.id], {abfalterShieldSync: true});}
+                        catch (cleanupError) {console.error("Abfalter | Maintenance rollback failed", cleanupError);}
+                    }
+                    // Restore spent resources only if they still match this cast's update.
+                    const current = spellCastingResources(actor);
+                    if (paths.length && (!cost.zeonSpent || current.zeon === cost.update["system.zeon.value"]) && (!cost.accumulationSpent || current.accumulated === cost.update["system.maccu.actual"])) {
+                        const restore = {};
+                        if (cost.zeonSpent) restore["system.zeon.value"] = resources.zeon;
+                        if (cost.accumulationSpent) restore["system.maccu.actual"] = resources.accumulated;
+                        await actor.update(restore);
+                    }
+                    throw error;
+                }
+                const preferences = metaMagicPreferenceUpdate(actor, meta, data);
+                if (Object.keys(preferences).length) await actor.update(preferences);
+            } catch (error) {
+                console.error("Abfalter | Spell casting failed", error);
+                ui.notifications.error(game.i18n.localize("abfalter.spellCastFailed"));
+            } finally {
+                castingSpellActors.delete(actor.uuid);
+            }
+        }
+    });
+    dialog.render({force:true});
+}
+
+/** Cast the selected spell grade to chat. Target resolution is a separate action. */
+async function spellCastingRoll({actor, data}) {
+    const basicInfo = rollHeader(actor, "spell");
+    const content = await renderSpellCastCard({basicInfo, spellCast:data});
+    const chatData = {user:game.user.id, speaker:ChatMessage.getSpeaker({actor}), content,
+        flags:{abfalter:{customChatHeaderCard:true, basicInfo, spellCast:data}}};
+    const mode = actor.system.rollRange.speaker;
+    ChatMessage.applyMode(chatData, mode === "public" ? "public" : mode === "private" ? "gm" : game.settings.get("core", "messageMode"));
+    return ChatMessage.create(chatData);
+}
+
+function renderSpellCastCard(data) {
+    return foundry.applications.handlebars.renderTemplate("systems/abfalter/templates/dialogues/diceRolls/spellCast.hbs", data);
+}
+
+function canResolveSpellCard(messageId, targets) {
+    const msg = game.messages.get(messageId);
+    if (!msg || (!msg.isAuthor && !game.user.isGM) || msg.flags.abfalter.spellCast?.resolved || resolvingSpellCards.has(messageId)) return false;
+    if (!targets.length) {
+        ui.notifications.warn(game.i18n.localize("abfalter.spellCastNoTargets"));
+        return false;
+    }
+    if (msg.flags.abfalter.spellCast.sceneId && msg.flags.abfalter.spellCast.sceneId !== canvas.scene?.id) {
+        ui.notifications.warn(game.i18n.localize("abfalter.spellCastWrongScene"));
+        return false;
+    }
+    return true;
+}
+
+async function resolveSpellCard(messageId, resolve) {
+    const msg = game.messages.get(messageId);
+    if (!msg || msg.flags.abfalter.spellCast?.resolved || resolvingSpellCards.has(messageId)) return;
+    resolvingSpellCards.add(messageId);
+    try {
+        await resolve();
+        const spellCast = {...msg.flags.abfalter.spellCast, resolved:true};
+        const content = await renderSpellCastCard({...msg.flags.abfalter, spellCast});
+        await msg.update({content, "flags.abfalter.spellCast.resolved":true});
+    } finally {
+        resolvingSpellCards.delete(messageId);
+    }
+}
+
+export async function spellTargetDialogue(msg, html, ev) {
+    ev.preventDefault();
+    const data = msg.flags?.abfalter?.spellCast;
+    if (!data?.requiresTargets || data.resolved || (!msg.isAuthor && !game.user.isGM) || pendingSpellTargets.has(msg.id) || resolvingSpellCards.has(msg.id)) return;
+    if (data.sceneId && data.sceneId !== canvas.scene?.id) {
+        ui.notifications.warn(game.i18n.localize("abfalter.spellCastWrongScene"));
+        return;
+    }
+    pendingSpellTargets.add(msg.id);
+    try {
+        const actor = data.actorUuid ? await fromUuid(data.actorUuid) : ChatMessage.getSpeakerActor(msg.speaker);
+        if (!actor?.isOwner) {
+            ui.notifications.warn(game.i18n.localize("abfalter.spellCastUnavailable"));
+            pendingSpellTargets.delete(msg.id);
+            return;
+        }
+        if (data.isAttack && !data.dmgTypeList?.length || data.isEffect && !data.resTypeList?.length) {
+            ui.notifications.warn(game.i18n.localize(data.isAttack ? "abfalter.noDamageType" : "abfalter.noResistanceType"));
+            pendingSpellTargets.delete(msg.id);
+            return;
+        }
+        const info = {...data, name:`${data.name} (${data.gradeLabel})`, type:"magic", projBonus:data.metaMagic?.offense ?? 0,
+            spellMessageId:msg.id, resOnFailedProj:false, failedProjResBonus:0, useImmunity:false, immunityType:""};
+        if (data.isAttack) await matrixAttackDialogue({actor, matrixInfo:info});
+        else if (data.isEffect) await effectProjDialogue({actor, effectInfo:info});
+        else if (data.isHealing) await healingTargetDialogue({actor, message:msg, data});
+    } catch (error) {
+        pendingSpellTargets.delete(msg.id);
+        console.error("Abfalter spell targeting failed", error);
+        ui.notifications.error(String(error.message ?? error));
+    }
+}
+
+
+/** Select healing recipients; a separate GM card applies the actual LP restoration. */
+async function healingTargetDialogue({actor, message, data}) {
+    const l = key => game.i18n.localize(`abfalter.${key}`);
+    const content = await foundry.applications.handlebars.renderTemplate("systems/abfalter/templates/dialogues/prompt/healingTargets.hbs", {
+        name: data.name, gradeLabel: data.gradeLabel, summary: spellCastSummary(data)
+    });
+    let targetHookId = null;
+    let chosen = null;
+    const dialog = new diceDialogV2({
+        window: {title: `${actor.name} - ${l("healing")}`}, position: {width: 400},
+        classes: ["baseAbfalterV2"], content,
+        buttons: [
+            {action:"heal", label:l("healingSubmitTargets"), default:true, callback: () => {
+                chosen = healingTargets(game.user.targets); return "heal";
+            }},
+            {action:"cancel", label:l("dialogs.cancel"), callback: () => {chosen = null; return "cancel";}}
+        ],
+        onRender: (html, instance) => {
+            const update = () => {
+                const targets = healingTargets(game.user.targets);
+                html.querySelector("#healingTargetList").textContent = targets.map(t => t.name).join(", ") || l("none");
+                const button = instance.element.querySelector('button[data-action="heal"]');
+                if (button) button.disabled = !targets.length;
+            };
+            if (targetHookId !== null) Hooks.off("targetToken", targetHookId);
+            targetHookId = Hooks.on("targetToken", user => {if (user.id === game.user.id) update();});
+            update();
+        },
+        onClose: async () => {
+            if (targetHookId !== null) Hooks.off("targetToken", targetHookId);
+            try {
+                if (!chosen || !canResolveSpellCard(message.id, chosen)) return;
+                await resolveSpellCard(message.id, () => createHealingResolutionMessage({
+                    actor, targets:chosen, sourceName:`${data.name} (${data.gradeLabel})`, sourceMessageId:message.id,
+                    mode:data.healingMode, amount:data.healingMode === "missingLPPercent" ? data.healingPercent : data.heal
+                }));
+            } catch (error) {
+                console.error("Abfalter | Healing target submission failed", error);
+                ui.notifications.error(l("healingResolutionFailed"));
+            } finally {
+                pendingSpellTargets.delete(message.id);
+            }
+        }
+    });
+    dialog.render({force:true});
+}
+
+/** Offensive Magic Projection. This resolves a roll, not a new resource-consuming cast. */
+const magicAimPenalties = {none:0,head:-60,eye:-100,neck:-80,shoulder:-30,arm:-20,elbow:-60,wrist:-40,hand:-40,heart:-60,torso:-10,abdomen:-20,groin:-60,thigh:-20,knee:-40,calf:-10,foot:-50};
+export async function magicProjectionDialogue({actor, value} = {}) {
+    if (!actor) return;
+    const template = "systems/abfalter/templates/dialogues/prompt/magicProjection.hbs";
+    const content = await foundry.applications.handlebars.renderTemplate(template);
+    const l = key => game.i18n.localize(`abfalter.${key}`);
+    const getBase = () => {
+        const base = Number(actor.system.toggles?.magicAtkModule ? actor.system.mproj?.atkModule : actor.system.mproj?.finalOffensive);
+        return Number.isFinite(base) ? base : Number(value) || 0;
+    };
+    const getTargets = () => Array.from(game.user.targets).filter(token => token?.actor);
+    const getSpells = mode => actor.items.filter(item => item.type === "spell" && item.system.rollType === mode)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+    const replaceOptions = (select, entries, previous = select.value) => {
+        select.replaceChildren();
+        for (const {value, label} of entries) {
+            const option = document.createElement("option");
+            option.value = String(value);
+            option.textContent = String(label);
+            select.appendChild(option);
+        }
+        select.value = entries.some(entry => String(entry.value) === previous) ? previous : String(entries[0]?.value ?? "");
+        select.disabled = !entries.length;
+    };
+    let selected = null;
+    let confirmed = false;
+    let targetHookId = null;
+    let renderSelection = null;
+    let metaControls;
+    let adjustments;
+    const readSelection = root => {
+        const mode = root.querySelector("#projectionMode").value;
+        const spellId = root.querySelector("#projectionSpell").value;
+        const grade = root.querySelector("#projectionGrade").value;
+        const item = actor.items.get(spellId);
+        const data = mode !== "generic" && item?.type === "spell" && item.system.rollType === mode && spellGrades.includes(grade) && item.system[grade]
+            ? spellCastData(item, grade) : null;
+        const useProjection = mode !== "effect" || data?.useProj === true;
+        const baseValue = getBase();
+        const action = Number(root.querySelector("#projectionAction").value) || 0;
+        const modifier = Number(root.querySelector("#projectionMod").value) || 0;
+        const metaData = mode === "generic" ? {isGenericProjection:true} : data;
+        const meta = metaControls?.get(metaData) ?? metaMagicSelection(actor,metaData);
+        const aim = meta.defined ? "none" : root.querySelector("#magicProjectionAim")?.value ?? "none";
+        const aimPenalty = data?.isAttack ? (meta.accuracy ? Math.floor((magicAimPenalties[aim] ?? 0)/2) : magicAimPenalties[aim] ?? 0) : 0;
+        return {mode, spellId, grade, data, useProjection, baseValue, action, modifier, meta, aim, aimPenalty,
+            modifiers: adjustments.modifiers(),
+            damageType: root.querySelector("#projectionDamageType").value,
+            finalValue: useProjection ? (meta.defined || baseValue + action + modifier + meta.offense + aimPenalty) : 0};
+    };
+    const valid = selection => {
+        if (selection.mode === "generic") return selection.meta.definedCost<=spellCastingResources(actor).zeon;
+        const data = selection.data;
+        if (!data || !getTargets().length || metaMagicExtra(selection.meta)+selection.meta.definedCost>spellCastingResources(actor).zeon) return false;
+        return selection.mode === "attack" ? data.dmgTypeList.includes(selection.damageType)
+            : selection.mode === "effect" && data.resTypeList.length > 0;
+    };
+    const dialog = new diceDialogV2({
+        window: {title: `${actor.name} — ${l("mproj")}`},
+        position: {width:430}, classes:["baseAbfalterV2"], content,
+        buttons: [
+            {action:"roll", label:l("dialogs.roll"), default:true, callback: () => {confirmed = true; return "roll";}},
+            {action:"cancel", label:l("dialogs.cancel"), callback: () => {confirmed = false; return "cancel";}}
+        ],
+        onRender: (root, dialogInstance) => {
+            if (targetHookId !== null) Hooks.off("targetToken", targetHookId);
+            adjustments = bindAttackModifiers(root, renderSelection?.modifiers);
+            const mode = root.querySelector("#projectionMode");
+            const spell = root.querySelector("#projectionSpell");
+            const grade = root.querySelector("#projectionGrade");
+            const damage = root.querySelector("#projectionDamageType");
+            const action = root.querySelector("#projectionAction");
+            const modifier = root.querySelector("#projectionMod");
+            const show = (selector, visible, display = "") => {root.querySelector(selector).style.display = visible ? display : "none";};
+            const refresh = () => {
+                const current = readSelection(root);
+                metaControls.show(current.mode === "generic" ? {isGenericProjection:true} : current.data);
+                action.disabled=modifier.disabled=aim.disabled=!!current.meta.defined;
+                aimRow.hidden = !current.data?.isAttack;
+                aimRow.style.display = current.data?.isAttack ? "" : "none";
+                for (const opt of aim.options) {const penalty=magicAimPenalties[opt.value];opt.textContent=`${l(opt.value)} (${current.meta.accuracy?Math.floor(penalty/2):penalty})`;}
+                const data = current.data;
+                const types = data?.isAttack ? data.dmgTypeList : [];
+                replaceOptions(damage, types.map(value => ({value, label:l(value.toLowerCase())})));
+                selected = readSelection(root);
+                renderSelection = selected;
+                show("#projectionSpellRow", mode.value !== "generic", "flex");
+                show("#projectionGradeRow", mode.value !== "generic" && !!spell.value, "flex");
+                show("#projectionDamageTypeRow", types.length > 1, "flex");
+                show("#projectionSpellInfo", mode.value !== "generic");
+                show("#projectionModifiers", selected.useProjection);
+                const preview = data && applySpellMetaMagic({...data, mechanics:{...data.mechanics}}, selected.meta);
+                adjustments.setBase(preview?.isAttack ? preview : null);
+                root.querySelector("#projectionSpellInfo").textContent = preview
+                    ? (preview.isAttack ? l("base") + " · " : "") + spellCastSummary(preview)
+                    : l("magicProjectionNoSpell");
+                root.querySelector("#projectionTargetSummary").textContent = `${l("targets")}: ${getTargets().map(token => token.name).join(", ") || l("none")}`;
+                const button = dialogInstance.element.querySelector('[data-action="roll"]');
+                if (button) {
+                    button.textContent = selected.useProjection ? `${l("dialogs.roll")}: ${selected.finalValue}` : l("dialogs.roll");
+                    button.disabled = !valid(selected);
+                }
+            };
+            const populateGrades = (previous = grade.value) => {
+                const item = actor.items.get(spell.value);
+                const grades = item ? spellGrades.filter(key => item.system[key]) : [];
+                replaceOptions(grade, grades.map(value => ({value, label:spellGradeLabel(value)})), previous);
+                refresh();
+            };
+            const populateSpells = (previous = spell.value, previousGrade = grade.value) => {
+                const spells = mode.value === "generic" ? [] : getSpells(mode.value);
+                replaceOptions(spell, spells.map(item => ({value:item.id, label:item.name})), previous);
+                populateGrades(previousGrade);
+            };
+            const aimRow=document.createElement("label"), aimLabel=document.createElement("span"), aim=document.createElement("select");
+            aim.id="magicProjectionAim";aimLabel.textContent=l("aim");aimRow.append(aimLabel,aim);
+            for(const [value,penalty] of Object.entries(magicAimPenalties)){const option=document.createElement("option");option.value=value;option.textContent=`${l(value)} (${penalty})`;aim.append(option);}
+            root.querySelector("#projectionModifiers").append(aimRow);
+            metaControls=createMetaMagicControls(root,actor,root.querySelector("#projectionTargetSummary"),refresh);
+            aim.addEventListener("change",refresh);
+            const previous = renderSelection;
+            aim.value=previous?.aim??"none";
+            replaceOptions(action, Array.from({length:10}, (_, i) => ({value:-25*i, label:l(`activeAction${i+1}`)})), String(previous?.action ?? 0));
+            modifier.value = String(previous?.modifier ?? 0);
+            mode.value = previous?.mode ?? "generic";
+            mode.addEventListener("change", () => populateSpells());
+            spell.addEventListener("change", () => populateGrades());
+            grade.addEventListener("change", refresh);
+            damage.addEventListener("change", refresh);
+            action.addEventListener("change", refresh);
+            modifier.addEventListener("input", refresh);
+            populateSpells(previous?.spellId, previous?.grade);
+            if (previous?.damageType && selected?.data?.dmgTypeList.includes(previous.damageType)) {
+                damage.value = previous.damageType;
+                refresh();
+            }
+            targetHookId = Hooks.on("targetToken", user => {if (user.id === game.user.id) refresh();});
+        },
+        onClose: async root => {
+            if (targetHookId !== null) {Hooks.off("targetToken", targetHookId); targetHookId = null;}
+            if (!confirmed) return;
+            confirmed = false;
+            const choice = root ? readSelection(root) : selected;
+            if (!choice || !valid(choice)) {
+                ui.notifications.warn(l(!getTargets().length ? "spellCastNoTargets" : "magicProjectionNoSpell"));
+                return;
+            }
+            await magicProjectionRoll({actor, choice, targetIds:getTargets().map(token => token.id)});
+        }
+    });
+    return dialog.render({force:true});
+}
+
+/** Generic projection uses the secondary roll; spell projection shares combat/effect resolution. */
+async function magicProjectionRoll({actor, choice, targetIds}) {
+    const {data, baseValue, finalValue, action, modifier, damageType, useProjection, meta, aim, aimPenalty} = choice;
+    const l = key => game.i18n.localize(`abfalter.${key}`);
+    const formula = meta?.defined ? definedProjectionFormula(meta.defined) : useProjection ? `${baseValue}(${l("mproj")}) + ${action}(${l("action")}) + ${modifier}(${l("mod")})${meta?.offense?` + ${meta.offense}(Offensive Expertise)`:""}${aimPenalty?` + ${aimPenalty}(${l("aim")})`:""}` : "";
+    const label = data ? `${data.name} (${data.gradeLabel})` : l("genericProjection");
+    const current = metaMagicSelection(actor,data ?? {isGenericProjection:true},meta);
+    if (Object.keys(current).some(key=>current[key]!==meta[key]) || metaMagicExtra(current)+current.definedCost>spellCastingResources(actor).zeon) {ui.notifications.warn("Meta-Magic requirements changed.");return;}
+    const extra=metaMagicExtra(current)+current.definedCost;
+    const update=metaMagicPreferenceUpdate(actor,current,data);
+    if(extra) update["system.zeon.value"]=spellCastingResources(actor).zeon-extra;
+    if(Object.keys(update).length) await actor.update(update);
+    if (!data) return secondaryRoll({actor, secondaryDetails:{baseValue, finalValue, formula, label, typeName:"magicProjection", isPredetermined:!!current.defined}});
+    applySpellMetaMagic(data,current);
+    const common = {actionName:l("magic"), label, base:baseValue, value:finalValue, formula,
+        openRange:actor.system.rollRange.final, fumbleRange:actor.system.fumleRange.final, isPredetermined:!!current.defined,
+        spellId:data.spellId, spellGrade:data.grade, isFired:data.isFired, isInvisible:data.isInvisible};
+    const workflow = createAttackWorkflow(actor, targetIds);
+    if (data.isAttack) return offensiveRoll({actor, workflow, attackDetails:{...common,
+        attackType:"magic", deliveryType:"projection", ...attackTotals(data, choice.modifiers), dmgType:damageType,
+        target:aim??"none", metaMagic:current, ammoName:"", hasNote:false, note:"", ...data.mechanics}});
+    return effectRoll({actor, workflow, effectDetails:{...common,
+        effectType:"magic", pierceResistance:current.pierce, useProj:useProjection, resValue:data.resValue, resTypeList:data.resTypeList,
+        useAT:data.useAT, atLabel:data.atLabel, resistanceATMultiplier:data.resistanceATMultiplier,
+        resOnFailedProj:false, failedProjResBonus:0, useImmunity:false, immunityType:"", description:data.description}});
+}
 
 
 /** Handles unarmed and weapon attacks Dialog
@@ -2442,8 +3144,7 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
     let finalValue = 0;
     let finalFormula = "";
     let fatigueUsed = 0;
-    let finalDmgNum = 0;
-    let finalAtNum = 0;
+    let adjustments;
     let isPrecise = false;
     let isVorpal = false;
     let vorpalLocation = "none";
@@ -2602,6 +3303,7 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
             }
         ],
         onRender: async (html, dialogInstance) => {
+            adjustments = bindAttackModifiers(html);
             const modifierInput = html.querySelector('#modifierMod');
             const modifierSelect = html.querySelector('#modifierSelect');
             const atkDmgTypeDropdown = html.querySelector('#atkDmgTypeDropdown');
@@ -2876,15 +3578,11 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
                 baseValue = resolved.attack;
                 updateRangedDmgTypes(resolved.dmgType);
                 populateAtkTypeDropdown();
-                setText(html, '#attackPower', resolved.attack);
-                setText(html, '#damageNum', resolved.damage);
-                setText(html, '#atPenNum', resolved.atPen);
                 setText(html, '#newAtkInfo',
                     `${game.i18n.localize('abfalter.baseAtkShort')}: ${resolved.attack}` +
                     ` · ${game.i18n.localize('abfalter.baseDmgShort')}: ${resolved.damage}` +
                     ` · ${game.i18n.localize('abfalter.basePenShort')}: ${resolved.atPen}`);
-                finalDmgNum = resolved.damage;
-                finalAtNum = resolved.atPen;
+                adjustments.setBase({dmg: resolved.damage, atPen: resolved.atPen});
                 updateFinalValue(html, dialogInstance);
             };
 
@@ -2911,7 +3609,6 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
                 rangedAmmoUsed = useRanged ? ammoCost(weapon,profile) : 0;
                 const resolved = resolvedAttack(weapon,profile, null);
                 baseValue = resolved.attack;
-                setText(html,'#attackPower',baseValue);
                 if (useRanged) {
                     populateAmmoDropdown();
                     updateAmmoValues();
@@ -2921,14 +3618,11 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
                     updateMeleeDmgTypes();
                     populateAtkTypeDropdown();
                     hideEl(ammoRow);
-                    finalDmgNum = resolved.damage;
-                    finalAtNum = resolved.atPen;
-                    setText(html,'#damageNum', finalDmgNum);
-                    setText(html,'#atPenNum',finalAtNum);
+                    adjustments.setBase({dmg: resolved.damage, atPen: resolved.atPen});
                     setText(html,'#newAtkInfo',
                         `${game.i18n.localize('abfalter.baseAtkShort')}: ${baseValue}` +
-                        ` · ${game.i18n.localize('abfalter.baseDmgShort')}: ${finalDmgNum}` +
-                        ` · ${game.i18n.localize('abfalter.basePenShort')}: ${finalAtNum}`);
+                        ` · ${game.i18n.localize('abfalter.baseDmgShort')}: ${resolved.damage}` +
+                        ` · ${game.i18n.localize('abfalter.basePenShort')}: ${resolved.atPen}`);
                 }
 
                 const reachLabel = game.i18n.localize(`abfalter.${weapon.system.distance?.reachUnitType}`);
@@ -2992,16 +3686,12 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
 
             if (offenseType === "unarmed") {
                 baseValue = Number(value ?? 0);
-                finalDmgNum = Number(actor.system.fistDamage.final ?? 10);
-                finalAtNum = Number(actor.system.fistDamage.atPen ?? 0);
+                adjustments.setBase({dmg: actor.system.fistDamage.final ?? 10, atPen: actor.system.fistDamage.atPen});
                 isPrecise = false;
                 isVorpal = false;
                 vorpalLocation = "none";
                 vorpalModifier = 0;
 
-                setText(html, '#attackPower', baseValue);
-                setText(html, '#damageNum', finalDmgNum);
-                setText(html, '#atPenNum', finalAtNum);
 
                 populateAtkTypeDropdown();
                 updateFinalValue(html, dialogInstance);
@@ -3043,14 +3733,17 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
             }
             if (!confirmed) return;
             if (offenseType === "unarmed") {
-                await actor.update({"system.fatigue.value":Math.floor(actor.system.fatigue.value-fatigueUsed)});
-                await actor.update({"system.fistDamage.dmgType":selectedDamageType});
+                const totals = adjustments.totals();
+                await actor.update({
+                    "system.fatigue.value": Math.floor(actor.system.fatigue.value - fatigueUsed),
+                    "system.fistDamage.dmgType": selectedDamageType
+                });
                 const workflow = createAttackWorkflow(actor, selectedTargetIds);
                 await offensiveRoll({actor, attackDetails:{
                     actionName:game.i18n.localize("abfalter.unarmed"),
                     label:`${game.i18n.localize("abfalter.unarmed")} ${game.i18n.localize("abfalter.attack")}`,
                     attackType:"unarmed",deliveryType:"melee",base:Number(value ?? 0),value:finalValue,formula:finalFormula,
-                    dmg:finalDmgNum,dmgType:selectedDamageType,atPen:finalAtNum,target:selectedAimTarget,
+                    ...totals, dmgType:selectedDamageType, target:selectedAimTarget,
                     openRange:actor.system.rollRange.final,fumbleRange:actor.system.fumleRange.final,
                     isPredetermined:false,ammoName:"",hasNote:false,note:""
                 },workflow});
@@ -3081,6 +3774,7 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
             const ammoName = selectedAmmoName;
 
             const isPredetermined = profile.properties?.predetermined?.bool === true;
+            const attackSuffix = game.i18n.localize("abfalter.attack");
             const hasNote = profile.properties?.note?.bool === true;
             const note = hasNote ? (profile.chatNote ?? "") : "";
 
@@ -3088,7 +3782,7 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
 
             const attackDetails = {
                 actionName: weapon.name,
-                label: `${profile.name} ${game.i18n.localize("abfalter.attack")}`,
+                label: profile.name?.endsWith(attackSuffix) ? profile.name : `${profile.name} ${attackSuffix}`,
 
                 attackType: "weapon",
                 deliveryType: effectiveWeaponType,
@@ -3096,9 +3790,8 @@ export async function offensiveDialogue({ actor, offLabel, value, weaponId }) {
                 base: baseValue,
                 value: finalValue,
                 formula: finalFormula,
-                dmg: finalDmgNum,
+                ...adjustments.totals(),
                 dmgType: selectedDamageType,
-                atPen: finalAtNum,
                 target: selectedAimTarget,
 
                 openRange: Number(weapon.system.derived.baseOpenRollRange),
@@ -3152,6 +3845,7 @@ async function offensiveRoll({actor, attackDetails, workflow}) {
                 tokenId: token.id,
                 actorId: actor?.id ?? null,
                 name: token.name,
+                view: rollVisibility(token.actor, "def", token.id),
                 img: token.document?.texture?.src ?? actor?.img ?? "",
                 canDefend: isGM || isOwner,
                 state: workflow.targetStates[token.id] ?? { status: "pending" }
@@ -3160,25 +3854,12 @@ async function offensiveRoll({actor, attackDetails, workflow}) {
 
     const defendLocked = isAttackRollPendingResolution(rollData);
 
-    let basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
-    const attackerToken = actor.getActiveTokens()?.[0];
-    const attackerDisposition = attackerToken?.document?.disposition ?? CONST.TOKEN_DISPOSITIONS.NEUTRAL;
-    const isFriendly = attackerDisposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
-    const combatSettings = game.settings.get('abfalter', "combatSettings");
-    const revealAll = attackerToken === undefined;
+    const basicInfo = rollHeader(actor, "atk", workflow.attackerTokenId);
+    const view = basicInfo.view;
     const atkSettings = {
-        atkTokName: revealAll || isFriendly || !!combatSettings.atkTokName,
-        atkWepName: revealAll || isFriendly || !!combatSettings.atkWepName,
-        atkAtkName: revealAll || isFriendly || !!combatSettings.atkAtkName,
-        atkFinValue: revealAll || isFriendly || !!combatSettings.atkFinValue,
-        atkFormula: revealAll || isFriendly || !!combatSettings.atkFormula,
-        atkDmg: revealAll || isFriendly || !!combatSettings.atkDmg,
-        atkAtPen: revealAll || isFriendly || !!combatSettings.atkAtPen,
-        atkNote: revealAll || isFriendly || !!combatSettings.atkNote
+        atkWepName: !view.hideAction, atkAtkName: !view.hideLabel,
+        atkFinValue: !view.hideTotal, atkFormula: !view.hideFormula,
+        atkDmg: !view.hideDamage, atkAtPen: !view.hidePen, atkNote: !view.hideNote
     };
 
     const content = await foundry.applications.handlebars.renderTemplate(template, { 
@@ -3269,6 +3950,7 @@ export async function offenseContinuationRollFunction(msg, html, event) {
                 tokenId: token.id,
                 actorId: targetActor?.id ?? null,
                 name: token.name,
+                view: rollVisibility(token.actor, "def", token.id),
                 img: token.document?.texture?.src ?? targetActor?.img ?? "",
                 canDefend: game.user.isGM || isOwner,
                 state: workflow.targetStates[token.id] ?? { status: "pending" }
@@ -3345,11 +4027,16 @@ export async function defendAgainstEverything({tokenId, parentMessageId, armorTy
         : null;
 
     let confirmed = false;
+    let defenseExpertise = 0;
+    let expertiseControl;
+    let shieldControl;
+    let definedControl;
+    let definedDefense = {value:0,cost:0};
     let finalValue = 0;
     let finalFormula = "";
     let fatigueUsed = 0;
     let defBaseValue = 0; // Current selected defense's base value
-    let selectedDefenseType = actor.system.autoCombat.prefDefenseType ?? "combat";
+    let selectedDefenseType = shieldDefenseType(actor.system.autoCombat.prefDefenseType) || "combat";
     let selectedCombatDefense = "block";
     const unarmedOption = "__unarmed__";
     let selectedWeaponId = actor.system.autoCombat.prefWeapon;
@@ -3524,9 +4211,25 @@ export async function defendAgainstEverything({tokenId, parentMessageId, armorTy
         const fatigueValue = parseInt(html.querySelector('#fatigueDropdown')?.value ?? 0, 10);
         fatigueUsed = fatigueValue;
 
-        finalValue = defBaseValue + (fatigueValue * actor.system.settings.fatigueValue) + modifierValue + multDefPenalty;
+        shieldControl?.show(selectedDefenseType);
+        definedDefense = definedControl?.show(selectedDefenseType === "magic") ?? {value:0,cost:0};
+        defenseExpertise = expertiseControl?.(selectedDefenseType === "magic" && !definedDefense.value) ?? 0;
+        for (const id of ["modifierMod","fatigueDropdown","defNumberDropdown"]) {const el=html.querySelector(`#${id}`);if(el) el.disabled=!!definedDefense.value;}
+        if (definedDefense.value) {
+            fatigueUsed=0;
+            finalValue=definedDefense.value;
+            finalFormula=definedProjectionFormula(finalValue);
+            updateRollButtonLabel(dialog);
+            const button=dialog.element?.querySelector('[data-action="roll"]');
+            if(button) button.disabled=definedDefense.cost>spellCastingResources(actor).zeon;
+            return;
+        }
+        const rollButton=dialog.element?.querySelector('[data-action="roll"]');
+        if(rollButton) rollButton.disabled=false;
+        finalValue = defenseExpertise + defBaseValue + (fatigueValue * actor.system.settings.fatigueValue) + modifierValue + multDefPenalty;
         finalFormula = `${defBaseValue}(${game.i18n.localize("abfalter.value")}) + ${fatigueValue * actor.system.settings.fatigueValue}(${game.i18n.localize("abfalter.fatigue")}) + ${modifierValue}(${game.i18n.localize("abfalter.mod")}) + ${multDefPenalty}(${game.i18n.localize("abfalter.multipleDef")})`;
 
+        if(defenseExpertise) finalFormula += ` + ${defenseExpertise}(Defensive Expertise)`;
         updateRollButtonLabel(dialog);
     };
 
@@ -3559,7 +4262,10 @@ export async function defendAgainstEverything({tokenId, parentMessageId, armorTy
             }
         ],
         onRender: async (html, dialogInstance) => {
+            shieldControl = createShieldDefenseControl(html, actor);
             const modifierInput = html.querySelector('#modifierMod');
+            expertiseControl = createDefenseExpertiseControl(html,actor,modifierInput.closest('label'),()=>updateFinalValue(html,dialogInstance));
+            definedControl = createDefinedProjectionControl(actor,modifierInput.closest('label'),()=>updateFinalValue(html,dialogInstance));
             const fatigueDropdown = html.querySelector('#fatigueDropdown');
             const fatigueVal = actor.system.fatigue.value;
             const maxFatigue = actor.system.kiAbility.kiUseOfEne.status ? 5 : 2;
@@ -3785,7 +4491,31 @@ export async function defendAgainstEverything({tokenId, parentMessageId, armorTy
         },
         onClose: async (html) => {
             if (!confirmed) return;
-            await actor.update({ 
+            const currentWorkflow = game.messages.get(parentMessageId)?.flags?.abfalter?.workflow;
+            if (!currentWorkflow || currentWorkflow.targetStates?.[tokenId]?.status === "completed") {
+                ui.notifications.warn(game.i18n.localize("abfalter.defenseAccepted"));
+                return;
+            }
+            const shieldSelection = shieldControl.selection(selectedDefenseType);
+            if (!shieldSelection) {
+                ui.notifications.warn(game.i18n.localize("abfalter.supernaturalShield.unavailable"));
+                return;
+            }
+            const metaUpdate = {};
+            if (shieldSelection.shieldId || defenseShields(actor, selectedDefenseType).length) {
+                metaUpdate[`flags.abfalter.defenseShields.${shieldDefenseType(selectedDefenseType)}`] = shieldSelection.shieldId ?? "";
+            }
+            if (selectedDefenseType === "magic" && definedDefense.value) {
+                const current=definedProjectionChoice(actor,definedDefense.value);
+                if (current.value!==definedDefense.value || current.cost>spellCastingResources(actor).zeon) {ui.notifications.warn("Insufficient Zeon or ranks for Defined Magic Projection.");return;}
+                metaUpdate["system.zeon.value"]=spellCastingResources(actor).zeon-current.cost;
+            } else if (selectedDefenseType === "magic" && metaMagicRanks(actor).defense) {
+                if(defenseExpertiseValue(actor,defenseExpertise)!==defenseExpertise) {ui.notifications.warn("Insufficient Zeon for Defensive Expertise.");return;}
+                metaUpdate["flags.abfalter.spellMetaMagic"]={...metaMagicPreferences(actor),defense:defenseExpertise};
+                if(defenseExpertise) metaUpdate["system.zeon.value"]=spellCastingResources(actor).zeon-defenseExpertise;
+            }
+            await actor.update({
+                ...metaUpdate,
                 "system.fatigue.value": Math.floor(actor.system.fatigue.value - fatigueUsed),
                 "system.autoCombat.prefDefenseType": selectedDefenseType,
                 "system.autoCombat.prefWeapon": selectedWeaponId
@@ -3819,9 +4549,11 @@ export async function defendAgainstEverything({tokenId, parentMessageId, armorTy
             } 
         
             const defenseDetails = {
+                ...shieldSelection,
                 baseValue: defBaseValue,
                 finalValue: finalValue,
                 formula: finalFormula,
+                isPredetermined: !!definedDefense.value,
                 defenseType: selectedDefenseType,           // combat / magic / psychic
                 combatDefenseType: selectedCombatDefense,   // block / dodge
                 armorType: chosenArmorType?.tag ?? null,
@@ -3860,12 +4592,12 @@ async function autoDefenseRoll({actor, tokenId, defenseDetails, parentMessageId,
             : profiles[defenseDetails.profileIndex];
         isPredetermined = profile?.properties?.predetermined?.bool ?? false;
         actionName = weapon.name;
-        defenseDetails.note = profile?.chatNote ?? "";
+        defenseDetails.note = profile?.properties?.note?.bool ? profile.chatNote : "";
         defenseName = defenseDetails.combatDefenseType == "block" ? `${profile?.name ?? "Standard Defense"} ${game.i18n.localize("abfalter.block")}` : `${profile?.name ?? "Standard Defense"} ${game.i18n.localize("abfalter.dodge")}`;;
     } else {
         openRange = actor.system.rollRange.final;
         fumbleRange = actor.system.fumleRange.final;
-        isPredetermined = false;
+        isPredetermined = defenseDetails.defenseType === "magic" && defenseDetails.isPredetermined === true;
         actionName = `${game.i18n.localize("abfalter." + defenseDetails.defenseType)}`;
         if (defenseDetails.defenseType == "combat" && defenseDetails.weaponId == "__unarmed__") {
             defenseName = defenseDetails.combatDefenseType == "block" ? `${game.i18n.localize("abfalter.unarmed")} ${game.i18n.localize("abfalter.block")}` : `${game.i18n.localize("abfalter.unarmed")} ${game.i18n.localize("abfalter.dodge")}`;
@@ -3897,31 +4629,13 @@ async function autoDefenseRoll({actor, tokenId, defenseDetails, parentMessageId,
         status = needsContinuation ? 'pending' : 'pendingGMAccept';
     }
 
-    let basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
-
-    const defenderToken = actor.getActiveTokens()?.[0];
-    const defenderDisposition = defenderToken?.document?.disposition ?? CONST.TOKEN_DISPOSITIONS.NEUTRAL;
-    const isFriendly = defenderDisposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
-    const combatSettings = game.settings.get('abfalter', "combatSettings");
-    const defSettings = {
-        defTokName: isFriendly || !!combatSettings.defTokName,
-        defWepName: isFriendly || !!combatSettings.defWepName,
-        defAtkName: isFriendly || !!combatSettings.defAtkName,
-        defFinValue: isFriendly || !!combatSettings.defFinValue,
-        defFormula: isFriendly || !!combatSettings.defFormula,
-        defAT: isFriendly || !!combatSettings.defAT
-    }
+    const basicInfo = rollHeader(actor, "def", tokenId);
 
     const content = await foundry.applications.handlebars.renderTemplate(template, { 
         basicInfo,
         rollData,
         actor,
         defenseDetails,
-        defSettings,
         status
     });
 
@@ -3938,7 +4652,6 @@ async function autoDefenseRoll({actor, tokenId, defenseDetails, parentMessageId,
                 defenseDetails: defenseDetails,
                 rollData: rollData,
                 num: num,
-                defSettings,
                 defenseWorkflow: {
                     parentMessageId,
                     resolutionType,
@@ -3998,7 +4711,6 @@ export async function autoDefContinuationRoll(msg, html, event) {
             rollData,
             actor,
             defenseDetails: msg.flags.abfalter.defenseDetails,
-            defSettings: msg.flags.abfalter.defSettings,
             status
         });
 
@@ -4024,6 +4736,7 @@ export async function autoDefContinuationRoll(msg, html, event) {
  */
 export async function effectProjDialogue({actor, effectInfo}) {
     const template = "systems/abfalter/templates/dialogues/prompt/effectProjCheck.hbs";
+    const isMagic = effectInfo.type === "magic";
     let confirmed = false;
     const useProjection = effectInfo.useProj === true;
     const resistanceTypes = Array.isArray(effectInfo.resTypeList) ? effectInfo.resTypeList.filter(Boolean) : [];
@@ -4033,7 +4746,7 @@ export async function effectProjDialogue({actor, effectInfo}) {
     }
 
     let baseValue = 0;
-    let bonusProj = effectInfo.projBonus;
+    let bonusProj = Number(effectInfo.projBonus) || 0;
     let baseResValue = effectInfo.resValue;
     let finalResValue = baseResValue;
     let finalValue = 0;
@@ -4043,9 +4756,11 @@ export async function effectProjDialogue({actor, effectInfo}) {
 
     if (effectInfo.type == "psychic") {
         baseValue = actor.system.toggles.psychicModuleStatus ? actor.system.pproj.atkModule : actor.system.pproj.finalOff;
+    } else if (isMagic) {
+        baseValue = spellProjectionValue(actor, effectInfo.projection);
     }
 
-    const htmlContent = await foundry.applications.handlebars.renderTemplate(template);
+    const htmlContent = await foundry.applications.handlebars.renderTemplate(template, { isMagic });
     // Get Target Token & Prepare Combat Workflow
     let selectedTargetIds = Array.from(game.user.targets).filter(t => t?.actor).map(t => t.id);
     let targetHookId = null;
@@ -4070,6 +4785,10 @@ export async function effectProjDialogue({actor, effectInfo}) {
     const syncSelectedTargets = (htmlRoot) => {
         selectedTargetIds = getCurrentSelectedTargetIds();
         renderSelectedTargets(htmlRoot);
+        if (isMagic) {
+            const rollButton = htmlRoot.querySelector('button[data-action="roll"]');
+            if (rollButton) rollButton.disabled = selectedTargetIds.length === 0;
+        }
     };
     const clearOptions = (el) => {
         if (el) el.innerHTML = "";
@@ -4099,6 +4818,7 @@ export async function effectProjDialogue({actor, effectInfo}) {
             rollButton.textContent = useProjection
             ? `${game.i18n.localize("abfalter.dialogs.roll")}: ${finalValue}`
             : game.i18n.localize("abfalter.dialogs.confirm");
+            if (isMagic) rollButton.disabled = selectedTargetIds.length === 0;
         }
 
         //rollButton.disabled = isMatrixRoll && (potentialSpent < 10 || !selectedMatrixId);
@@ -4113,22 +4833,28 @@ export async function effectProjDialogue({actor, effectInfo}) {
             return;
         }
 
+        if (isMagic && effectInfo.metaMagic?.defined) {
+            finalValue = effectInfo.metaMagic.defined;
+            finalFormula = definedProjectionFormula(finalValue);
+            updateRollButtonLabel(dialog);
+            return;
+        }
         const modifierValue = Number(html.querySelector('#modifierMod')?.value) || 0;
         const selectedModifier = Number(html.querySelector('#modifierSelect')?.value) || 0;
 
-        ppSpent = Number(html.querySelector('#ppDropdown')?.value) || 0;
+        ppSpent = isMagic ? 0 : Number(html.querySelector('#ppDropdown')?.value) || 0;
+        const ppBonus = isMagic ? 0 : ppSpent * actor.system.psySettings.projPPValueFinal;
 
         finalValue =
             baseValue +
             bonusProj +
-            (ppSpent * actor.system.psySettings.projPPValueFinal) +
+            ppBonus +
             modifierValue +
             selectedModifier;
 
         finalFormula =
-            `${baseValue}(${game.i18n.localize("abfalter.potential")}) + ` +
-            `${bonusProj}(${game.i18n.localize("abfalter.matrixBonus")}) + ` +
-            `${ppSpent * actor.system.psySettings.projPPValueFinal}(${game.i18n.localize("abfalter.pp")}) + ` +
+            `${baseValue}(${game.i18n.localize(isMagic ? "abfalter.mproj" : "abfalter.potential")}) + ` +
+            (isMagic ? "" : `${bonusProj}(${game.i18n.localize("abfalter.matrixBonus")}) + ${ppBonus}(${game.i18n.localize("abfalter.pp")}) + `) +
             `${modifierValue}(${game.i18n.localize("abfalter.mod")}) + ` +
             `${selectedModifier}(${game.i18n.localize("abfalter.action")})`;
 
@@ -4137,7 +4863,7 @@ export async function effectProjDialogue({actor, effectInfo}) {
 
     const dialog = new diceDialogV2({
         window: {
-            title: `${actor.name} - ${game.i18n.localize('abfalter.effectProjection')}`
+            title: `${actor.name} - ${isMagic ? effectInfo.name : game.i18n.localize('abfalter.effectProjection')}`
         },
         position: {
             width: 400,
@@ -4171,8 +4897,9 @@ export async function effectProjDialogue({actor, effectInfo}) {
             const ppDropdown = html.querySelector('#ppDropdown');
             const resInfo = html.querySelector("#resInfo");
             const resModifierInput = html.querySelector("#resMod");
-            const ppMax = actor.system.psySettings.projMaxPPFinal;
-            const availablePP = actor.system.psychicPoint.value;
+            const ppMax = isMagic ? 0 : actor.system.psySettings.projMaxPPFinal;
+            const availablePP = isMagic ? 0 : actor.system.psychicPoint.value;
+            if (isMagic && effectInfo.metaMagic?.defined) for (const el of [modifierInput,modifierSelect]) if(el) el.disabled=true;
             const projectionControls = html.querySelector("#projectionControls");
             if (projectionControls) {
                  projectionControls.hidden = !useProjection;
@@ -4269,7 +4996,12 @@ export async function effectProjDialogue({actor, effectInfo}) {
                 Hooks.off("targetToken", targetHookId);
                 targetHookId = null;
             }
+            if (isMagic) pendingSpellTargets.delete(effectInfo.spellMessageId);
             if (!confirmed) return;
+            if (isMagic) {
+                selectedTargetIds = getCurrentSelectedTargetIds();
+                if (!canResolveSpellCard(effectInfo.spellMessageId, selectedTargetIds)) return;
+            }
 
             if (useProjection && effectInfo.type === "psychic") {
                 await actor.update({
@@ -4308,11 +5040,16 @@ export async function effectProjDialogue({actor, effectInfo}) {
 
                 openRange: actor.system.rollRange.final,
                 fumbleRange: actor.system.fumleRange.final,
-                isPredetermined: false,
+                isPredetermined: isMagic && !!effectInfo.metaMagic?.defined,
             };
 
-            await finishPotentialMatrixMessage(effectInfo.potentialMsgId);
-            await effectRoll({actor, effectDetails, workflow});
+            if (isMagic) {
+                Object.assign(effectDetails, {spellId: effectInfo.spellId, spellGrade: effectInfo.grade, resistanceATMultiplier: effectInfo.resistanceATMultiplier, pierceResistance:effectInfo.metaMagic?.pierce ?? 0});
+                await resolveSpellCard(effectInfo.spellMessageId, () => effectRoll({actor, effectDetails, workflow}));
+            } else {
+                await finishPotentialMatrixMessage(effectInfo.potentialMsgId);
+                await effectRoll({actor, effectDetails, workflow});
+            }
         }
     });
     dialog.render({ force: true });
@@ -4366,17 +5103,14 @@ async function effectRoll({actor, effectDetails, workflow}) {
                 tokenId: token.id,
                 actorId: targetActor?.id ?? null,
                 name: token.name,
+                view: rollVisibility(token.actor, "def", token.id),
                 img: token.document?.texture?.src ?? targetActor?.img ?? "",
                 canDefend: game.user.isGM || isOwner,
                 state: workflow.targetStates[token.id] ?? {status: "pending"}
             };
         });
 
-    const basicInfo = {
-        portrait: actor.prototypeToken.texture.src,
-        name: actor.name,
-        userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
-    };
+    const basicInfo = rollHeader(actor, "effect", workflow.attackerTokenId);
 
     const defendLocked = isEffectRollPendingResolution(rollData);
 
@@ -4403,7 +5137,7 @@ async function effectRoll({actor, effectDetails, workflow}) {
                 effectDetails,
                 rollData,
                 num,
-                workflow
+                workflow,
             }
         }
     };
@@ -4423,7 +5157,7 @@ async function effectRoll({actor, effectDetails, workflow}) {
     }
 
     ChatMessage.applyMode(chatData, rollMode);
-    const createdMessage = await ChatMessage.create(chatData);
+    await ChatMessage.create(chatData);
 }
 
 /** Helper function to derermine if the projection roll is fully completed.
@@ -4463,6 +5197,7 @@ export async function effectContinuationRollFunction(msg, html, event) {
                 tokenId: token.id,
                 actorId: targetActor?.id ?? null,
                 name: token.name,
+                view: rollVisibility(token.actor, "def", token.id),
                 img: token.document?.texture?.src ?? targetActor?.img ?? "",
                 canDefend: game.user.isGM || isOwner,
                 state: workflow.targetStates[token.id] ?? { status: "pending" }
@@ -4528,11 +5263,11 @@ export async function effectResolverResistance({actor, resData}) {
         ? Number(resData.resBonus) || 0
         : 0;
 
-    const immunityType = String(resData.immunityType ?? "").toLowerCase();
-
-    const immunityBonus = resData.useImmunity === true
-        ? Number(actor.system.immunity?.[immunityType]?.final ?? 0) || 0
-        : 0;
+    const armorResBonus = Number(resData.armorResBonus) || 0;
+    const pierceResBonus = Math.max(0,Number(resData.pierceResBonus)||0);
+    const resistanceDifficulty = type => Number(resData.resValue) + (String(type).toLowerCase()==="magic" ? pierceResBonus : 0);
+    const immunityType = String(resData.immunityType ?? "").toUpperCase();
+    const immunityBonus = resData.useImmunity === true ? Number(resData.immunityBonus) || 0 : 0;
 
     const failedLabel = failedRes
         ? game.i18n.format("abfalter.failedPsyRes", { resBonus })
@@ -4547,6 +5282,7 @@ export async function effectResolverResistance({actor, resData}) {
             failedRes,
             failedLabel,
             immunityBonus,
+            armorResBonus,
             immunityType
         }
     );
@@ -4557,16 +5293,20 @@ export async function effectResolverResistance({actor, resData}) {
         resLabel = getResLabel(resType);
         baseValue = getBaseValue(resType);
 
+        const difficulty = html.querySelector("#resistanceDifficultyPreview");
+        if(difficulty) difficulty.textContent=`Resistance difficulty: ${resistanceDifficulty(resType)}${String(resType).toLowerCase()==="magic" && pierceResBonus ? ` (+${pierceResBonus} Pierce Resistances)` : ""}`;
         finalValue =
             baseValue +
             resBonus +
+            armorResBonus +
             immunityBonus +
             modifierValue;
 
         finalFormula = [
             `${baseValue}(${game.i18n.localize("abfalter.value")})`,
             `${resBonus}(Failed Projection)`,
-            `${immunityBonus}(${immunityType || "None"} Immunity)`,
+            ...(armorResBonus ? [`${armorResBonus}(AT)`] : []),
+            ...(immunityBonus ? [`${immunityBonus}(${immunityType} ${game.i18n.localize("abfalter.immunity.label")})`] : []),
             `${modifierValue}(${game.i18n.localize("abfalter.mod")})`
         ].join(" + ");
 
@@ -4617,6 +5357,10 @@ export async function effectResolverResistance({actor, resData}) {
         onRender: async (html, dialogInstance) => {
             const modifierInput = html.querySelector('#modifierMod');
             const resistanceSelect = html.querySelector('#resistanceType');
+            if(pierceResBonus) {
+                const preview=document.createElement("small");preview.id="resistanceDifficultyPreview";
+                resistanceSelect.closest("label").after(preview);
+            }
 
             updateFinalValue(html, dialogInstance);
             resistanceSelect?.addEventListener('change', () => {
@@ -4633,11 +5377,10 @@ export async function effectResolverResistance({actor, resData}) {
                 resLabel,
                 finalValue,
                 formula: finalFormula,
-                resValue: resData.resValue,
+                resValue: resistanceDifficulty(resType),
                 sourceMessageId: resData.sourceMessageId,
                 tokenId: resData.tokenId
             };
-            console.log(rollDetails)
             await effeResRoll({actor, rollDetails});
         }
     });
@@ -4673,7 +5416,11 @@ async function effeResRoll({actor, rollDetails}) {
         rollResult.color = "normalRoll";
     }
 
-    const effectLabel = success ? game.i18n.localize("abfalter.effectResisted") : game.i18n.localize("abfalter.effectFailed", { difference })
+    const effectLabel = success
+        ? game.i18n.localize("abfalter.effectResisted")
+        : difference < 0
+            ? game.i18n.format("abfalter.effectFailed", { difference: -difference })
+            : game.i18n.localize("abfalter.failure");
 
     let basicInfo = {
         portrait: actor.prototypeToken.texture.src,
@@ -4681,19 +5428,21 @@ async function effeResRoll({actor, rollDetails}) {
         userName: game.user.isGM ? game.i18n.localize("abfalter.gm") : game.user.name
     };
 
-    const content = await foundry.applications.handlebars.renderTemplate(template, { 
+    const view = rollVisibility(actor, "resistance", rollDetails.tokenId);
+    const content = await foundry.applications.handlebars.renderTemplate(template, {
         rollResult: rollResult, 
         label: rollDetails.resLabel, 
         formula: finalFormula, 
         basicInfo: basicInfo,
         isEffectResolver: true,
+        view,
         effectLabel,
         pendingGMAccept
     });
     
     const chatData = {
         user: game.user.id,
-        speaker: ChatMessage.getSpeaker({ actorData: actor }),
+        speaker: ChatMessage.getSpeaker({ actor }),
         sound: CONFIG.sounds.dice,
         content,
         flags: {            
@@ -4702,6 +5451,8 @@ async function effeResRoll({actor, rollDetails}) {
                 resistanceResult: {
                     sourceMessageId: rollDetails.sourceMessageId,
                     tokenId: rollDetails.tokenId,
+                    success,
+                    hideEffect: !!view.hideEffect,
                     accepted: false
                 }
             } 
@@ -4721,9 +5472,9 @@ async function effeResRoll({actor, rollDetails}) {
             rollMode = game.settings.get("core", "messageMode");
     }
     ChatMessage.applyMode(chatData, rollMode);
-    await ChatMessage.create(chatData);
+    const createdMessage = await ChatMessage.create(chatData);
 
-    if (game.user.isGM) {
+    if (game.user.isGM && createdMessage) {
         await acceptEffectResistance({
             resistanceMessageId: createdMessage.id
         });
@@ -4755,14 +5506,18 @@ export async function acceptEffectResistance({resistanceMessageId}) {
         return;
     }
 
-    if (defenderData.resistanceAccepted) return;
+    if (!defenderData.requiresResistance || defenderData.resistanceAccepted) return;
 
-    // Mark this defender's resistance as accepted.
     defenderData.resistanceAccepted = true;
     defenderData.resistanceMessageId = resistanceMessageId;
+    // Older pending checks have no recorded outcome. Never infer failure from missing data.
+    if (typeof result.success === "boolean") {
+        defenderData.resistanceOutcome = result.success ? "resisted" : "failure";
+        defenderData.hideResistanceOutcome = result.hideEffect || resistanceMessage.blind || !!resistanceMessage.whisper?.length;
+    }
 
-    // Update the original effect resolution message.
     await sourceMessage.update({
+        content: await renderEffectResolution(resolveData, sourceMessage.flags.abfalter.basicInfo),
         "flags.abfalter.resolveData": resolveData
     });
 
@@ -4898,8 +5653,11 @@ async function trapRoll(actor, trapDetails) {
     }
 
     const template = "systems/abfalter/templates/dialogues/diceRolls/trapRoll.hbs"
-    const content = await foundry.applications.handlebars.renderTemplate(template, { actor: actor, rollResult: rollResult, trapDetails: trapDetails });
+    const content = await foundry.applications.handlebars.renderTemplate(template, {
+        actor, rollResult, trapDetails, basicInfo: rollHeader(actor, "trap")
+    });
     const chatData = {
+        flags: {abfalter: {customChatHeaderCard: true}},
         user: game.user.id,
         speaker: ChatMessage.getSpeaker({ actor: actor }),
         sound: CONFIG.sounds.dice,
@@ -5053,8 +5811,11 @@ async function breakRoll(actor, breakDetails) {
     }
 
     const template = "systems/abfalter/templates/dialogues/diceRolls/breakRoll.hbs"
-    const content = await foundry.applications.handlebars.renderTemplate(template, { actor: actor, rollResult: rollResult, breakDetails: breakDetails });
+    const content = await foundry.applications.handlebars.renderTemplate(template, {
+        actor, rollResult, breakDetails, basicInfo: rollHeader(actor, "break")
+    });
     const chatData = {
+        flags: {abfalter: {customChatHeaderCard: true}},
         user: game.user.id,
         speaker: ChatMessage.getSpeaker({ actor: actor }),
         sound: CONFIG.sounds.dice,

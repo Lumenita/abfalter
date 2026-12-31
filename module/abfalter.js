@@ -1,6 +1,9 @@
+import { supernaturalShieldDamage, supernaturalShieldRules, createSupernaturalShield, syncSupernaturalShieldMaintenance } from "./utilities/supernatural-shield.js";
+import { migrateSimplifiedSpell } from "./utilities/spell-system.js";
 import { abfalter } from "./config.js";
 import { preloadHandlebarsTemplates } from "./utilities/preloadTemplates.js";
 import * as Chat from "./chat.js";
+import { rollSeries, shieldPercent } from "./diceHelpers/roll-display.js";
 import abfalterCombat from "./combat.js";
 import abfalterCombatTracker from "./utilities/abfalterCombatTracker.js";
 import abfalterItem from "./item/abfalterItem.js";
@@ -33,6 +36,7 @@ Hooks.once("init", async () => {
 
     CONFIG.Item.dataModels = {
         //general
+        supernaturalShield: supernaturalShieldDataModel,
         advantage: advantageDataModel,
         secondary: secondaryDataModel,
         //Background
@@ -76,6 +80,11 @@ Hooks.once("init", async () => {
         defensiveDialogue: dice.defensiveDialogue,
         matrixAttackDialogue: dice.matrixAttackDialogue,
         potentialDialogue: dice.potentialDialogue,
+        castSpellDialogue: dice.castSpellDialogue,
+        createHealingResolutionMessage: dice.createHealingResolutionMessage,
+        supernaturalShieldDamage,
+        supernaturalShieldRules,
+        createSupernaturalShield,
         psychicProjectionDialogue: dice.psychicProjectionDialogue,
         offensiveDialogue: dice.offensiveDialogue,
         effectProjDialogue: dice.effectProjDialogue,
@@ -182,6 +191,23 @@ Hooks.on('updateItem', async (item, _updateData, _options, userId) => {
     }
 });
 
+// Synchronize linked shields and maintenance on creation, deactivation and deletion.
+Hooks.on("createItem", async (item, options, userId) => {
+    if (game.user.id !== userId || options?.abfalterShieldSync || item.type !== "supernaturalShield") return;
+    try { await syncSupernaturalShieldMaintenance(item, {system: {maintenanceId: item.system.maintenanceId}}); }
+    catch (error) { console.error("Abfalter | Shield maintenance synchronization failed", error); }
+});
+Hooks.on("updateItem", async (item, changes, options, userId) => {
+    if (game.user.id !== userId || options?.abfalterShieldSync) return;
+    try { await syncSupernaturalShieldMaintenance(item, changes); }
+    catch (error) { console.error("Abfalter | Shield maintenance synchronization failed", error); }
+});
+Hooks.on("deleteItem", async (item, options, userId) => {
+    if (game.user.id !== userId || options?.abfalterShieldSync) return;
+    try { await syncSupernaturalShieldMaintenance(item, {}, true); }
+    catch (error) { console.error("Abfalter | Shield maintenance synchronization failed", error); }
+});
+
 async function activateItemEffects(item) {
     const actor = item.actor;
     const effects = item.effects.contents;
@@ -201,6 +227,8 @@ async function deactivateItemEffects(item) {
 
 
 
+Handlebars.registerHelper('abfRollSeries', rollSeries);
+Handlebars.registerHelper('abfShieldPercent', shieldPercent);
 Handlebars.registerHelper('ifEquals', function (arg1, arg2, options) {
     return (arg1 == arg2) ? options.fn(this) : options.inverse(this);
 });
@@ -308,6 +336,17 @@ class actorDataModel extends foundry.abstract.DataModel {
 
         return {
             lp: valueMaxAbility(),
+            immunities: new foundry.data.fields.ArrayField(new foundry.data.fields.SchemaField({
+                manualActive: makeBoolField(true),
+                sourceId: makeStringField(),
+                pendingSource: makeStringField(),
+                name: new foundry.data.fields.StringField({initial: "", trim: false}),
+                type: makeStringField("physical"),
+                condition: makeStringField("always"),
+                threshold: makeIntField(5, 45, 5),
+                strength: makeStringField("full"),
+                value: makeIntField(0, undefined, 0)
+            }), {initial: []}),
             shield: valueMaxAbility(),
             unifiedKi: valueMaxAbility(),
             psychicPoint: valueMaxAbility(),
@@ -492,7 +531,9 @@ class actorDataModel extends foundry.abstract.DataModel {
                 weightStatus: makeBoolField(),
                 presenceStatus: makeBoolField(),
                 automaticKi: makeBoolField(),
-                accumulatingKi: makeBoolField()
+                accumulatingKi: makeBoolField(),
+                automaticZeon: makeBoolField(),
+                accumulatingZeon: makeBoolField()
             }),
             settings: new foundry.data.fields.SchemaField({
                 phrMult: makeLongIntField(1),
@@ -516,6 +557,33 @@ class actorDataModel extends foundry.abstract.DataModel {
                 lowZeonPenalty: makeIntField(-10),
                 noZeonPenalty: makeIntField(-30),
                 alwaysFullKiAccu: makeStringField("query"),
+                alwaysFullZeonAccu: makeStringField("query"),
+            }),
+            magicSettings: new foundry.data.fields.SchemaField({
+                spellDmgInc: makeIntField(0),
+                spellDmgIncBonus: makeIntField(),
+                spellDmgMultiple: makeLongIntField(1),
+                spellDmgMultipleBonus: makeLongIntField(),
+                spellPenInc: makeIntField(0),
+                spellPenIncBonus: makeIntField(),
+                spellResCheckInc: makeIntField(0),
+                spellResCheckIncBonus: makeIntField(),
+                spellShieldInc: makeIntField(0),
+                spellShieldIncBonus: makeIntField(),
+                spellShieldMult: makeLongIntField(1),
+                spellShieldMultBonus: makeLongIntField(),
+                spellHealInc: makeIntField(0),
+                spellHealIncBonus: makeIntField(),
+                spellHealMult: makeLongIntField(1),
+                spellHealMultBonus: makeLongIntField(),
+                spellDmgIncBasic: makeIntField(0),
+                spellDmgIncBasicBonus: makeIntField(),
+                spellDmgIncIntermediate: makeIntField(0),
+                spellDmgIncIntermediateBonus: makeIntField(),
+                spellDmgIncAdvanced: makeIntField(0),
+                spellDmgIncAdvancedBonus: makeIntField(),
+                spellDmgIncArcane: makeIntField(0),
+                spellDmgIncArcaneBonus: makeIntField(),
             }),
             psySettings: new foundry.data.fields.SchemaField({
                 projMaxPP: makeIntField(5),
@@ -929,7 +997,7 @@ class actorDataModel extends foundry.abstract.DataModel {
                 multOption2: makeStringField("none"),
                 bonus: makeIntField(),
                 dmgType: makeStringField("CUT"),
-                atPen: makeIntField() //unused
+                atPen: makeIntField()
             }),
             kiPool: new foundry.data.fields.SchemaField({
                 agi: kiPoolAbilities(),
@@ -1879,6 +1947,18 @@ class spellDataModel extends foundry.abstract.DataModel {
             cost: makeIntField(),
             type: makeStringField("Attack"),
             maintType: makeStringField("None"),
+            rollType: new foundry.data.fields.StringField({ initial: "basic", required: true, choices: ["basic", "attack", "shield", "healing", "effect"] }),
+            isFired: makeBoolField(),
+            isInvisible: makeBoolField(),
+            effectUseProj: makeBoolField(),
+            effectUseAT: makeBoolField(),
+            effectWhichAT: makeStringField("CUT"),
+
+
+
+
+            mechanics: spellMechanicOptions(),
+
             basic: spellDif(),
             intermediate: spellDif(),
             advanced: spellDif(),
@@ -1887,6 +1967,7 @@ class spellDataModel extends foundry.abstract.DataModel {
     }
 
     static migrateData(source) {
+        migrateSimplifiedSpell(source);
         return super.migrateData(source);
     }
 }
@@ -1922,6 +2003,28 @@ class invocationDataModel extends foundry.abstract.DataModel {
     }
 
     static migrateData(source) {
+        return super.migrateData(source);
+    }
+}
+
+class supernaturalShieldDataModel extends foundry.abstract.DataModel {
+    static defineSchema() {
+        return {
+            sourceType: makeStringField("other"),
+            maintenanceId: makeStringField(),
+            lp: new foundry.data.fields.SchemaField({
+                value: makeIntField(0, undefined, 0),
+                max: makeIntField(0, undefined, 0)
+            }),
+            active: makeBoolField(),
+            expand: makeBoolField(),
+            description: makeStringField()
+        };
+    }
+
+    static migrateData(source) {
+        delete source.sourceId;
+        delete source.sourceGrade;
         return super.migrateData(source);
     }
 }
@@ -2440,12 +2543,50 @@ function kiSealAbilities() {
     })
 }
 
+// Shared options apply to all four grades of a spell.
+function spellMechanicOptions() {
+    return new foundry.data.fields.SchemaField({
+        canDamageEnergy: makeBoolField(true),
+        canClash: makeBoolField(true),
+        ignoresAT: makeBoolField(false),
+        automaticCritical: makeBoolField(false),
+        impact: makeBoolField(false),
+        trapping: makeBoolField(false),
+        healingMode: new foundry.data.fields.StringField({ initial: "fixed", choices: ["fixed", "missingLPPercent"] })
+    });
+}
+function spellMechanicValues() {
+    return new foundry.data.fields.SchemaField({
+        criticalBonus: makeLongIntField(0),
+        impactStrength: makeLongIntField(0),
+        trappingStrength: makeLongIntField(0),
+        trappingFortitude: makeLongIntField(0),
+        resistanceATMultiplier: makeLongIntField(0),
+        healingPercent: makeLongIntField(0)
+    });
+}
+
 function spellDif() {
     return new foundry.data.fields.SchemaField({
+        mechanics: spellMechanicValues(),
         intReq: makeIntField(),
         zeonCost: makeIntField(),
         maint: makeIntField(),
-        rollDesc: makeStringField()
+        rollDesc: makeStringField(),
+        expand: makeBoolField(true),
+        dmgValue: makeIntField(),
+        atPen: makeIntField(),
+        dmgType: new foundry.data.fields.SchemaField({
+            cut: makeBoolField(), imp: makeBoolField(), thr: makeBoolField(),
+            heat: makeBoolField(), cold: makeBoolField(), ele: makeBoolField(), ene: makeBoolField()
+        }),
+        shieldValue: makeIntField(),
+        healValue: makeIntField(),
+        resValue: makeIntField(),
+        resType: new foundry.data.fields.SchemaField({
+            physical: makeBoolField(), disease: makeBoolField(), poison: makeBoolField(),
+            magic: makeBoolField(), psychic: makeBoolField()
+        })
     })
 }
 

@@ -1,24 +1,6 @@
-<div class="abfalter weaponChatRollMsg" data-actor-id="{{actor._id}}">
-    <div>
-        <span> {{actor.name}} </span>
-        <span> {{breakDetails.wepName}} </span>
-        {{#ifEquals breakDetails.wepType "ranged"}}
-        <span> {{breakDetails.ammoName}} </span>
-        {{/ifEquals}}
-    </div>
-
-    <div class="chatAtkRoll atkCustomTitleContainer">
-        <span> {{breakDetails.label}}</span>
-        <span class="{{rollResult.color}}"> {{rollResult.newTotal}} </span>
-        <div class="atkCustomTitle">{{breakDetails.formula}}</div>
-    </div>
-
-    <div class="rollExplodeText">
-        {{#if rollResult.explode}}
-        <span class="openRoll"> {{localize "abfalter.dialogs.openRoll"}} </span>
-        {{/if}}
-        {{#if rollResult.fumble}}
-        <span class="fumbleRoll"> {{localize "abfalter.dialogs.fumble"}} </span>
-        {{/if}}
-    </div>
-</div>
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=basicInfo.view badge="abfalter.breakageShort" icon="fa-hammer" tone=""}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollResult.hbs" view=basicInfo.view label=breakDetails.label source=breakDetails.wepName ammo=breakDetails.ammoName formula=breakDetails.formula total=rollResult.newTotal color=rollResult.color}}
+    {{#if rollResult.explode}}<div class="rcGood {{#if basicInfo.view.hideOutcome}}gm-only abfPrivate{{/if}}">{{localize "abfalter.dialogs.openRoll"}}</div>{{/if}}
+    {{#if rollResult.fumble}}<div class="rcBad {{#if basicInfo.view.hideOutcome}}gm-only abfPrivate{{/if}}">{{localize "abfalter.dialogs.fumble"}}</div>{{/if}}
+</article>

@@ -1,19 +1,10 @@
-{{> "systems/abfalter/templates/dialogues/partials/customChatHeader.hbs"}}
-
-<div class="baseAbfalterV2" data-actor-id="{{actor._id}}">
-    <div class="characteristicRoll">
-        <div class="chatCustomTitleContainer">
-            <span> {{label}}</span>
-            <span class="{{rollResult.color}}"> {{rollResult.newTotal}} </span>
-            <div class="chatCustomTitle">{{formula}}</div>
-        </div>
-    </div>
-    <div class="charExplodeRoll">
-        {{#if rollResult.explode}}
-        <span class="openRoll"> {{localize "abfalter.dialogs.openRoll"}} </span>
-        {{/if}}
-        {{#if rollResult.fumble}}
-        <span class="fumbleRoll"> {{localize "abfalter.dialogs.fumble"}} </span>
-        {{/if}}
-    </div>
-</div>
+<article class="abfRollCard" data-actor-id="{{actor._id}}">
+    {{#if opposed}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=view badge="abfalter.opposed" icon="fa-dice-d10" tone=""}}
+    {{else}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollHeader.hbs" view=view badge="abfalter.rollCard.characteristic" icon="fa-dice-d10" tone=""}}
+    {{/if}}
+    {{> "systems/abfalter/templates/dialogues/partials/rollResult.hbs" view=view label=label formula=formula total=rollResult.newTotal color=rollResult.color}}
+    {{#if rollResult.explode}}<div class="rcGood {{#if view.hideOutcome}}gm-only abfPrivate{{/if}}">{{localize "abfalter.dialogs.openRoll"}}</div>{{/if}}
+    {{#if rollResult.fumble}}<div class="rcBad {{#if view.hideOutcome}}gm-only abfPrivate{{/if}}">{{localize "abfalter.dialogs.fumble"}}</div>{{/if}}
+</article>

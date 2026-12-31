@@ -1,0 +1,26 @@
+<section class="baseAbfalterV2 itemPageV2 tab {{tabs.details.cssClass}}" data-group="{{tabs.details.group}}" data-tab="{{tabs.details.id}}">
+    <fieldset>
+        <legend>{{localize "abfalter.supernaturalShield.title"}}</legend>
+        <div class="abfDivFormat">
+            <label class="itemSimpleLabel">
+                <span>{{localize "abfalter.supernaturalShield.sourceType"}}</span>
+                <select name="system.sourceType">{{selectOptions shieldSourceTypes selected=system.sourceType localize=true}}</select>
+            </label>
+            <label class="itemSimpleLabel"><span>{{localize "abfalter.supernaturalShield.currentLP"}}</span><input type="number" name="system.lp.value" value="{{system.lp.value}}" min="0" max="{{system.lp.max}}" step="1" data-dtype="Number" /></label>
+            <label class="itemSimpleLabel"><span>{{localize "abfalter.supernaturalShield.maxLP"}}</span><input type="number" name="system.lp.max" value="{{system.lp.max}}" min="0" step="1" data-dtype="Number" /></label>
+            <label class="itemSimpleLabel">
+                <span>{{localize "abfalter.supernaturalShield.active"}}</span>
+                <button type="button" data-action="toggleValue" data-label="system.active" data-ability="{{system.active}}" class="{{#if system.active}}kiBought{{/if}}" {{#unless system.lp.value}}disabled{{/unless}}><span>{{#if system.active}}{{localize "abfalter.yes"}}{{else}}{{localize "abfalter.no"}}{{/if}}</span></button>
+            </label>
+        </div>
+    </fieldset>
+    <fieldset>
+        <legend>{{localize "abfalter.supernaturalShield.sourceDetails"}}</legend>
+        <div class="abfDivFormat">
+            <label class="itemSimpleLabel">
+                <span>{{localize "abfalter.supernaturalShield.maintenanceId"}}</span>
+                <select name="system.maintenanceId">{{selectOptions shieldMaintenanceOptions selected=system.maintenanceId}}</select>
+            </label>
+        </div>
+    </fieldset>
+</section>

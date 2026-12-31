@@ -11,6 +11,12 @@
                 {{/each}}
             </select>
         </label>
+        {{#if armorResBonus}}
+        <label><span>AT {{localize "abfalter.resistance"}}:</span><span>{{armorResBonus}}</span></label>
+        {{/if}}
+        {{#if immunityBonus}}
+        <label><span>{{immunityType}} {{localize "abfalter.immunity.label"}}</span><span>+{{immunityBonus}}</span></label>
+        {{/if}}
         <label> 
             <span> {{localize "abfalter.dialogs.modifier"}} </span>
             <input type="number" id="modifierMod" value="0" /> 

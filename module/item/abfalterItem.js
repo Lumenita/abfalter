@@ -1,7 +1,55 @@
+import { normalizeShieldState, shieldMaintenanceChoices } from "../utilities/supernatural-shield.js";
+import { spellGrades, deriveSpellGrade } from "../utilities/spell-system.js";
 import { ammoMode, ammoStats, loadedCount, resolvedAttack } from "../utilities/weapon-system.js";
 import { abfalterSettingsKeys } from "../utilities/abfalterSettings.js";
 
 export default class abfalterItem extends Item {
+
+    async _preCreate(data, options, user) {
+        if (await super._preCreate(data, options, user) === false) return false;
+        if (this.type === "supernaturalShield") {
+            const state = normalizeShieldState(this.system);
+            const actor = this.actor ?? this.parent;
+            const maintenance = shieldMaintenanceChoices(actor, this).find(item => item.id === this.system.maintenanceId);
+            this.updateSource({ "system.lp": state.lp, "system.active": state.active && (!maintenance || maintenance.system.equipped),
+                "system.maintenanceId": maintenance?.id ?? "" });
+        }
+    }
+
+    async _preUpdate(changed, options, user) {
+        if (await super._preUpdate(changed, options, user) === false) return false;
+        if (this.type !== "supernaturalShield") return;
+        const system = foundry.utils.expandObject(changed).system;
+        if (!system) return;
+        const actor = this.actor ?? this.parent;
+        if ("maintenanceId" in system || "sourceType" in system) {
+            const id = system.maintenanceId ?? this.system.maintenanceId;
+            const source = system.sourceType ?? this.system.sourceType;
+            if (id && (id !== this.system.maintenanceId || source !== this.system.sourceType)) {
+                const maintenance = shieldMaintenanceChoices(actor, this, source).find(item => item.id === id);
+                if (!maintenance) {
+                    // Source changes may make an old link incompatible. Unlink without deleting either item.
+                    if (id === this.system.maintenanceId && source !== this.system.sourceType) {
+                        delete changed["system.maintenanceId"];
+                        changed.system ??= {};
+                        changed.system.maintenanceId = "";
+                    } else {
+                        ui.notifications.warn(game.i18n.localize("abfalter.supernaturalShield.invalidMaintenance"));
+                        return false;
+                    }
+                }
+            }
+        }
+        if (!("lp" in system || "active" in system)) return;
+        const state = normalizeShieldState(this.system, system);
+        // Document updates normally arrive expanded; remove any flat LP keys as well.
+        for (const key of Object.keys(changed)) {
+            if (key === "system.lp" || key.startsWith("system.lp.") || key === "system.active") delete changed[key];
+        }
+        changed.system ??= {};
+        changed.system.lp = state.lp;
+        changed.system.active = state.active;
+    }
 
     prepareData() {
         let functionName = `prepare${this.type[0].toUpperCase() + this.type.slice(1, this.type.length)}`
@@ -16,6 +64,15 @@ export default class abfalterItem extends Item {
     }
 
     /* ---------- Mystic Items  ---------- */
+    prepareSpell() {
+        const actorSystem = this.actor?.system;
+        for (const key of spellGrades) {
+            const grade = this.system[key];
+            Object.assign(grade, deriveSpellGrade(grade, key, this.system.rollType, actorSystem?.magicSettings, actorSystem?.metaMagic));
+
+        }
+    }
+
     prepareZeonMaint() {
         this.system.spellList = [];
         if (!this.parent) return;
